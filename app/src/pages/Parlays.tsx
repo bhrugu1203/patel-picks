@@ -5,7 +5,8 @@ import { Book, Card, CardHead, cx, Empty, Loading, PageHead, Segmented, TeamBadg
 import { useData, useProps } from '../lib/data'
 import { decimalToAmerican } from '../lib/odds'
 import { fmtOdds, pct, signedPct, timeET, units } from '../lib/format'
-import { buildSet, comboDecimal, comboEV, jointP, KTIERS, kalshiLegs, readSlate, TIERS, type Leg } from '../lib/parlayEngine'
+import { buildSet, comboDecimal, comboEV, jointP, KTIERS, kalshiLegs, readSlate, TIERS, type Leg, type Tier } from '../lib/parlayEngine'
+import { buildRisky, KALSHI_RISKY, RISKY_TIERS } from '../lib/parlayTiers'
 import { useSettings } from '../lib/settings'
 
 const LEAGUES = ['nba', 'nhl', 'nfl']
@@ -20,15 +21,18 @@ export default function Parlays() {
   const [sport, setSport] = useState<'mix' | 'nba'>('mix')
 
   const slate = useMemo(() => (files.data.length ? readSlate({ leagues: files.data, boards: {} }) : null), [files.data])
-  const sets = useMemo(() => {
-    if (!slate) return []
+  const { sets, risky } = useMemo(() => {
+    const none = { sets: [] as { tier: Tier; legs: Leg[] }[], risky: [] as { tier: Tier; legs: Leg[] }[] }
+    if (!slate) return none
     const now = new Date()
-    if (venue === 'kalshi') {
-      if (!kalshi.data) return []
-      const legs = kalshiLegs(slate, kalshi.data.markets, kalshi.data.calibration)
-      return buildSet(legs, day, sport, now, KTIERS, slate.corr).map((legs, i) => ({ tier: KTIERS[i], legs }))
-    }
-    return buildSet(slate.legs.filter((l) => l.price != null), day, sport, now, TIERS, slate.corr).map((legs, i) => ({ tier: TIERS[i], legs }))
+    const isK = venue === 'kalshi'
+    if (isK && !kalshi.data) return none
+    const legs = isK ? kalshiLegs(slate, kalshi.data!.markets, kalshi.data!.calibration) : slate.legs.filter((l) => l.price != null)
+    const std = isK ? KTIERS : TIERS
+    const riskyTiers = isK ? KALSHI_RISKY : RISKY_TIERS
+    const a = buildSet(legs, day, sport, now, std, slate.corr)
+    const b = buildRisky(legs, day, sport, now, riskyTiers, slate.corr, a)
+    return { sets: a.map((l, i) => ({ tier: std[i], legs: l })), risky: b.map((l, i) => ({ tier: riskyTiers[i], legs: l })) }
   }, [slate, kalshi.data, venue, day, sport])
   const pr = record.data?.parlays
 
@@ -50,12 +54,25 @@ export default function Parlays() {
 
       <PickGate>
         {files.loading || (venue === 'kalshi' && kalshi.loading) ? <div className="card"><Loading /></div> : (
-          <div className="grid gap-3 lg:grid-cols-3">
-            {sets.map(({ tier, legs }) => <ParlayCard key={tier.name} name={tier.name} blurb={tier.blurb} legs={legs} corr={slate?.corr} teams={slate?.teams ?? {}} kalshi={venue === 'kalshi'} odds={s.odds} />)}
-            {!sets.some((x) => x.legs.length) && (
-              <Card className="lg:col-span-3"><Empty title={`No qualifying parlays for ${day}.`}>Parlays need enough legs that clear each tier's minimum chance, from different games, with games still more than 10 minutes away.</Empty></Card>
+          <>
+            <div className="grid gap-3 lg:grid-cols-3">
+              {sets.map(({ tier, legs }) => <ParlayCard key={tier.name} name={tier.name} blurb={tier.blurb} legs={legs} corr={slate?.corr} teams={slate?.teams ?? {}} kalshi={venue === 'kalshi'} odds={s.odds} />)}
+              {!sets.some((x) => x.legs.length) && (
+                <Card className="lg:col-span-3"><Empty title={`No qualifying parlays for ${day}.`}>Parlays need enough legs that clear each tier's minimum chance, from different games, with games still more than 10 minutes away.</Empty></Card>
+              )}
+            </div>
+            {risky.some((x) => x.legs.length) && (
+              <>
+                <div className="mb-2 mt-7 flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <h2 className="text-[14px] font-semibold">Bigger payouts</h2>
+                  <span className="text-[12px] text-muted">More legs and better-priced legs. Every leg is still a bet the model likes, but these lose most of the time.</span>
+                </div>
+                <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-4">
+                  {risky.map(({ tier, legs }) => <ParlayCard key={tier.name} name={tier.name} blurb={tier.blurb} legs={legs} corr={slate?.corr} teams={slate?.teams ?? {}} kalshi={venue === 'kalshi'} odds={s.odds} risky />)}
+                </div>
+              </>
             )}
-          </div>
+          </>
         )}
       </PickGate>
       <p className="mt-3 text-[12px] text-muted">Analysis only. Check the price at a PA-licensed book (or Kalshi) before you bet; same-game parlays are often priced differently.</p>
@@ -63,8 +80,8 @@ export default function Parlays() {
   )
 }
 
-function ParlayCard({ name, blurb, legs, corr, teams, kalshi, odds }: {
-  name: string; blurb: string; legs: Leg[]; corr: unknown; teams: Record<string, { abbr: string; color: string | null }>; kalshi: boolean; odds: ReturnType<typeof useSettings>['odds']
+function ParlayCard({ name, blurb, legs, corr, teams, kalshi, odds, risky }: {
+  name: string; blurb: string; legs: Leg[]; corr: unknown; teams: Record<string, { abbr: string; color: string | null }>; kalshi: boolean; odds: ReturnType<typeof useSettings>['odds']; risky?: boolean
 }) {
   if (!legs.length) return (
     <Card><CardHead title={name} /><Empty title="Not enough qualifying legs.">{blurb}</Empty></Card>
@@ -75,7 +92,7 @@ function ParlayCard({ name, blurb, legs, corr, teams, kalshi, odds }: {
   const price = dec ? decimalToAmerican(dec) : null
   return (
     <Card>
-      <CardHead title={<span className="flex items-center gap-2">{name}<span className="text-[12px] font-normal text-muted">{legs.length} legs</span></span>}
+      <CardHead title={<span className="flex items-center gap-2">{name}<span className="text-[12px] font-normal text-muted">{legs.length} legs</span>{risky && <span className="rounded bg-warn-soft px-1.5 py-px text-[10.5px] font-semibold text-warn">High risk</span>}</span>}
         right={<span className={cx('num text-[12.5px] font-semibold', ev != null && ev > 0 ? 'text-pos' : 'text-neg')}>{ev == null ? '' : `${signedPct(ev)} EV`}</span>} />
       <p className="px-4 pt-2.5 text-[12px] text-muted">{blurb}</p>
       <ul className="divide-y divide-line">
@@ -94,8 +111,10 @@ function ParlayCard({ name, blurb, legs, corr, teams, kalshi, odds }: {
         ))}
       </ul>
       <div className="grid grid-cols-3 border-t border-line text-center">
-        <div className="px-2 py-2.5"><span className="block text-[11px] text-muted">Joint chance</span><b className="num">{pct(p)}</b></div>
-        <div className="border-x border-line px-2 py-2.5"><span className="block text-[11px] text-muted">{kalshi ? 'Payout' : 'Combined price'}</span><b className="num">{kalshi ? (dec ? `${dec.toFixed(2)}x` : '—') : fmtOdds(price, odds)}</b></div>
+        <div className="px-2 py-2.5"><span className="block text-[11px] text-muted">Joint chance</span><b className="num">{pct(p)}</b>
+          {p > 0 && p < 0.5 && <span className="num block text-[10.5px] text-muted">about 1 in {Math.round(1 / p)}</span>}</div>
+        <div className="border-x border-line px-2 py-2.5"><span className="block text-[11px] text-muted">{kalshi ? 'Payout' : 'Combined price'}</span><b className="num">{kalshi ? (dec ? `${dec.toFixed(2)}x` : '—') : fmtOdds(price, odds)}</b>
+          {dec != null && <span className="num block text-[10.5px] text-muted">$10 pays ${(10 * dec).toFixed(0)}</span>}</div>
         <div className="px-2 py-2.5"><span className="block text-[11px] text-muted">Venue</span><Book name={kalshi ? 'Kalshi' : legs[0].book} /></div>
       </div>
     </Card>

@@ -27,6 +27,11 @@ export interface Tier {
   legs: number
   minP: number
   blurb: string
+  valueWeight: number
+  floorP: number
+  maxCost: number
+  minEV: number
+  minParlayEV: number
 }
 export interface ReadSlate {
   generated: Date
@@ -41,6 +46,8 @@ export const TIERS: Tier[]
 export const KTIERS: Tier[]
 export function readSlate(d: unknown): ReadSlate
 export function kalshiLegs(slate: ReadSlate, markets: unknown[], calib: Record<string, [number, number]>): Leg[]
+export function poolFor(legs: Leg[], day: 'today' | 'tomorrow', sport: 'mix' | 'nba', now: Date): Leg[]
+export function buildTier(spec: Tier, pool: Leg[], avoid: Leg[][], corr: unknown): Leg[]
 export function buildSet(legs: Leg[], day: 'today' | 'tomorrow', sport: 'mix' | 'nba', now: Date, tiers: Tier[], corr: unknown): Leg[][]
 export function jointP(legs: Leg[], corr: unknown): number
 export function independentP(legs: Leg[]): number

@@ -18,6 +18,8 @@ Added
   shortened, 1-800-GAMBLER on every page and every share card.
 - Model Health page: an honest verdict for every backtest (edge, promising, calibrated, no edge, too little
   data, assumed prices), plus the live record next to it.
+- Parlay Builder "Bigger payouts": RISKY (4 legs), LONGSHOT (5), MOONSHOT (6) and LOTTO (4 plus-money legs),
+  every leg still positive EV by the model, with "about 1 in N" odds and a $10 payout on each card.
 - `scripts/add-key.sh`: add an API key in one step (checks it, saves the GitHub secret and local `.env`).
 - Teams and records from ESPN (team colours, short names) for team badges; no logos are used.
 - Tests for the publisher (98% total coverage) and unit tests for the site's odds math and bet tracker;
