@@ -616,6 +616,13 @@ def build_record(slate: Json) -> Json:
     return out
 
 
+def _bets(entry: Json) -> list[Json]:
+    """Bet results to judge a model on: only bets priced before the game started when the backtest has
+    them (stricter: a closing price recorded after the start can leak the result), else all bets."""
+    pre = entry.get("bets_pregame_only")
+    return list(pre) if pre else list(entry.get("bets") or [])
+
+
 def verdict(entry: Json) -> tuple[str, str]:
     """Honest one-line verdict for one backtest entry."""
     n = entry.get("n") or 0
@@ -623,7 +630,7 @@ def verdict(entry: Json) -> tuple[str, str]:
         return "assumed", "Backtest used assumed -110 prices, not real ones. Not proof of an edge."
     if n < 300:
         return "insufficient", f"Only {n} games tested. Too few to judge."
-    bets = {b.get("min_ev"): b for b in entry.get("bets") or []}
+    bets = {b.get("min_ev"): b for b in _bets(entry)}
     b2 = bets.get(0.02) or {}
     roi, lo = b2.get("roi"), b2.get("roi_lo")
     bm, bb = entry.get("brier_market"), entry.get("brier_blend")
@@ -658,10 +665,13 @@ def build_health(slate: Json) -> Json:
                     "weight_on_model",
                     "mae_line",
                     "mae_model",
-                    "bets",
                     "likely",
                 )
             }
+            slim["bets"] = _bets(entry)
+            slim["bets_basis"] = "pregame" if entry.get("bets_pregame_only") else "all"
+            if entry.get("bets_pregame_only"):
+                slim["bets_all"] = entry.get("bets")
             if entry.get("by_stat"):
                 slim["by_stat"] = entry["by_stat"]
             out[section][key] = slim | {"verdict": v, "verdict_text": why}

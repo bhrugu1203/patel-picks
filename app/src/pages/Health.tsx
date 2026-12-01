@@ -109,6 +109,16 @@ function Detail({ name, e }: { name: string; e: HealthEntry }) {
         <div className="px-2 py-2.5"><span className="block text-[11px] text-muted">Brier: blend</span><b className="num">{e.brier_blend?.toFixed(4) ?? '—'}</b></div>
       </div>
       {e.bets.length > 0 && (
+        <p className="border-b border-line px-4 py-2 text-[11.5px] text-muted">
+          {e.bets_basis === 'pregame'
+            ? <>Bets priced <b className="text-ink-2">before the game started</b> only (stricter){(() => {
+                const a = e.bets_all?.find((b) => b.min_ev === 0.02), p = e.bets.find((b) => b.min_ev === 0.02)
+                return a?.roi != null && p?.roi != null ? `; counting every bet, ROI at 2%+ EV would read ${pct(a.roi)} instead of ${pct(p.roi)}` : ''
+              })()}.</>
+            : 'All backtest bets.'}
+        </p>
+      )}
+      {e.bets.length > 0 && (
         <table className="tbl">
           <thead><tr><th>Min EV</th><th>Bets</th><th>Hit</th><th>ROI</th><th>95% range</th></tr></thead>
           <tbody>

@@ -279,6 +279,9 @@ export interface HealthEntry {
   mae_line?: number
   mae_model?: number
   bets: BetBucket[]
+  /** 'pregame': only bets priced before the game started (stricter); 'all': every backtest bet */
+  bets_basis?: 'pregame' | 'all'
+  bets_all?: BetBucket[]
   likely: LikelyBucket[]
   by_stat?: Record<string, unknown>
   verdict: Verdict

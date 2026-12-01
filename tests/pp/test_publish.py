@@ -181,7 +181,11 @@ def _slate() -> dict[str, Any]:
                     "by_stat": {"pts": {}},
                     "bets": [{"min_ev": 0.02, "roi": 0.07, "roi_lo": 0.04}],
                 },
-                "nhl": {"n": 9000, "bets": [{"min_ev": 0.02, "roi": 0.03, "roi_lo": -0.01}]},
+                "nhl": {
+                    "n": 9000,
+                    "bets": [{"min_ev": 0.02, "roi": 0.03, "roi_lo": -0.01}],
+                    "bets_pregame_only": [{"min_ev": 0.02, "roi": 0.01, "roi_lo": -0.03}],
+                },
                 "mlb": {
                     "n": 9000,
                     "brier_market": 0.25,
@@ -262,6 +266,15 @@ def test_novig_pair() -> None:
         ({"n": 500, "bets": [{"min_ev": 0.02, "roi": 0.05, "roi_lo": -0.01}]}, "promising"),
         ({"n": 500, "brier_market": 0.25, "brier_blend": 0.24}, "calibrated"),
         ({"n": 500}, "no_edge"),
+        # judged on bets priced before the game when the backtest has them, even if all bets look better
+        (
+            {
+                "n": 500,
+                "bets": [{"min_ev": 0.02, "roi": 0.05, "roi_lo": 0.01}],
+                "bets_pregame_only": [{"min_ev": 0.02, "roi": -0.02, "roi_lo": -0.08}],
+            },
+            "no_edge",
+        ),
     ],
 )
 def test_verdict(entry: dict[str, Any], want: str) -> None:
@@ -349,6 +362,11 @@ def test_health_and_record() -> None:
         and h["games"]["nfl|total"]["verdict"] == "insufficient"
     )
     assert "bad" not in h["games"] and h["props"]["nba"]["by_stat"] == {"pts": {}}
+    nhl = h["props"]["nhl"]
+    assert (
+        nhl["bets_basis"] == "pregame" and nhl["bets"][0]["roi"] == 0.01 and nhl["bets_all"][0]["roi"] == 0.03
+    )
+    assert h["props"]["nba"]["bets_basis"] == "all" and "bets_all" not in h["props"]["nba"]
     assert h["live"]["overall"]["units"] == -2.4
     r = site.build_record(_slate())
     assert r["overall"]["losses"] == 6 and "clv_beat" in r["definitions"]
