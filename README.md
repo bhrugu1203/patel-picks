@@ -47,6 +47,13 @@ Checks (the same ones CI runs on every pull request):
 .venv/bin/pytest --cov=pp
 ```
 
+**Adding a key** (one command; checks the key works, saves it as a GitHub secret and in your local `.env`):
+
+```bash
+bash scripts/add-key.sh          # The Odds API
+bash scripts/add-key.sh cfbd     # CollegeFootballData
+```
+
 **Keys** go in GitHub → Settings → Secrets and variables → Actions, never in the repo:
 `ODDS_API_KEY` (https://the-odds-api.com, 500 free credits a month) and `CFBD_API_KEY`
 (https://collegefootballdata.com/key). The credit manager (`pp/data/budget.py`) spreads Odds API credits

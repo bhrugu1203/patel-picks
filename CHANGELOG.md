@@ -18,6 +18,7 @@ Added
   shortened, 1-800-GAMBLER on every page and every share card.
 - Model Health page: an honest verdict for every backtest (edge, promising, calibrated, no edge, too little
   data, assumed prices), plus the live record next to it.
+- `scripts/add-key.sh`: add an API key in one step (checks it, saves the GitHub secret and local `.env`).
 - Teams and records from ESPN (team colours, short names) for team badges; no logos are used.
 - Tests for the publisher (98% total coverage) and unit tests for the site's odds math and bet tracker;
   CI now lints, tests and builds the app.
