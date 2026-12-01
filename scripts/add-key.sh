@@ -14,6 +14,10 @@ case "${1:-odds}" in
   *) echo "Usage: bash scripts/add-key.sh [odds|cfbd]" >&2; exit 2 ;;
 esac
 
+# gh is often installed somewhere the terminal does not look (e.g. ~/.local/bin); check the usual places.
+for d in "$HOME/.local/bin" /opt/homebrew/bin /usr/local/bin; do
+  [ -x "$d/gh" ] && case ":$PATH:" in *":$d:"*) ;; *) PATH="$PATH:$d" ;; esac
+done
 command -v gh >/dev/null || { echo "Install the GitHub CLI first: https://cli.github.com" >&2; exit 1; }
 gh auth status >/dev/null 2>&1 || { echo "Sign in first: gh auth login" >&2; exit 1; }
 REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
