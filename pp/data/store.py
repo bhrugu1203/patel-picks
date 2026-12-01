@@ -92,6 +92,12 @@ MIGRATIONS: list[str] = [
         version VARCHAR PRIMARY KEY, league VARCHAR, market VARCHAR, trained_through DATE,
         metrics_json VARCHAR, gate_passed BOOLEAN, artifact_url VARCHAR, created_at TIMESTAMPTZ);
     """,
+    # 2: team display fields for the site (colour, short name, current record)
+    """
+    ALTER TABLE teams ADD COLUMN short VARCHAR;
+    ALTER TABLE teams ADD COLUMN color VARCHAR;
+    ALTER TABLE teams ADD COLUMN record VARCHAR;
+    """,
 ]
 
 

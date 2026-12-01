@@ -1,0 +1,252 @@
+@import 'tailwindcss';
+
+/* ---------------------------------------------------------------- design tokens
+   Neutral graphite surfaces, one brand blue for UI, green/red only for numbers that mean win/loss. */
+:root {
+  --radius: 10px;
+}
+[data-theme='dark'] {
+  color-scheme: dark;
+  --bg: #0a0b0d;
+  --surface: #111316;
+  --surface-2: #16191d;
+  --surface-3: #1c2025;
+  --border: #22262c;
+  --border-2: #2c3138;
+  --text: #e9ebee;
+  --text-2: #b4bac3;
+  --muted: #7c838d;
+  --brand: #5b8cff;
+  --brand-soft: rgba(91, 140, 255, 0.12);
+  --pos: #2fbf71;
+  --pos-soft: rgba(47, 191, 113, 0.12);
+  --neg: #f0565b;
+  --neg-soft: rgba(240, 86, 91, 0.12);
+  --warn: #e9a23b;
+  --warn-soft: rgba(233, 162, 59, 0.12);
+  --grid: #1b1e23;
+}
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f9fafb;
+  --surface-3: #f1f3f5;
+  --border: #e5e7eb;
+  --border-2: #d6d9de;
+  --text: #0f1114;
+  --text-2: #3c424b;
+  --muted: #6b7280;
+  --brand: #2f62e8;
+  --brand-soft: rgba(47, 98, 232, 0.08);
+  --pos: #12895a;
+  --pos-soft: rgba(18, 137, 90, 0.08);
+  --neg: #d0343a;
+  --neg-soft: rgba(208, 52, 58, 0.08);
+  --warn: #b06b00;
+  --warn-soft: rgba(176, 107, 0, 0.08);
+  --grid: #eef0f3;
+}
+
+@theme inline {
+  --font-sans: 'Inter Variable', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-line: var(--border);
+  --color-line-2: var(--border-2);
+  --color-ink: var(--text);
+  --color-ink-2: var(--text-2);
+  --color-muted: var(--muted);
+  --color-brand: var(--brand);
+  --color-brand-soft: var(--brand-soft);
+  --color-pos: var(--pos);
+  --color-pos-soft: var(--pos-soft);
+  --color-neg: var(--neg);
+  --color-neg-soft: var(--neg-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+}
+
+@layer base {
+  html,
+  body,
+  #root {
+    min-height: 100%;
+  }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    font-size: 13.5px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  button {
+    cursor: pointer;
+  }
+  ::selection {
+    background: var(--brand-soft);
+  }
+  input,
+  select,
+  textarea {
+    font: inherit;
+    color: inherit;
+  }
+}
+
+@layer components {
+  .num {
+    font-family: var(--font-mono);
+    font-feature-settings: 'tnum';
+    letter-spacing: -0.01em;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+  }
+  .label {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    height: 32px;
+    padding: 0 12px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    font-weight: 500;
+    font-size: 12.5px;
+    white-space: nowrap;
+    color: var(--text);
+    transition: background 0.12s, border-color 0.12s;
+  }
+  .btn:hover {
+    background: var(--surface-3);
+  }
+  .btn:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+  .btn-primary {
+    background: var(--brand);
+    border-color: var(--brand);
+    color: #fff;
+  }
+  .btn-primary:hover {
+    background: var(--brand);
+    filter: brightness(1.08);
+  }
+  .input {
+    height: 32px;
+    padding: 0 10px;
+    border-radius: 6px;
+    border: 1px solid var(--border);
+    background: var(--surface-2);
+    font-size: 12.5px;
+    outline: none;
+    min-width: 0;
+  }
+  .input:focus {
+    border-color: var(--brand);
+    box-shadow: 0 0 0 3px var(--brand-soft);
+  }
+  .chip {
+    font-size: 11.5px;
+    padding: 3px 9px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    color: var(--text-2);
+    background: var(--surface-2);
+    white-space: nowrap;
+  }
+  .chip-on {
+    border-color: var(--brand);
+    color: var(--brand);
+    background: var(--brand-soft);
+  }
+  .tbl {
+    width: 100%;
+    border-collapse: collapse;
+  }
+  .tbl th {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--muted);
+    text-align: right;
+    padding: 9px 10px;
+    border-bottom: 1px solid var(--border);
+    white-space: nowrap;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    background: var(--surface-2);
+    position: sticky;
+    top: 0;
+    z-index: 1;
+  }
+  .tbl td {
+    padding: 10px;
+    border-bottom: 1px solid var(--border);
+    text-align: right;
+    white-space: nowrap;
+    vertical-align: middle;
+  }
+  .tbl th:first-child,
+  .tbl td:first-child {
+    text-align: left;
+    padding-left: 16px;
+  }
+  .tbl th:last-child,
+  .tbl td:last-child {
+    padding-right: 16px;
+  }
+  .tbl tbody tr:last-child td {
+    border-bottom: 0;
+  }
+  .tbl tbody tr.row-link {
+    cursor: pointer;
+    transition: background 0.12s;
+  }
+  .tbl tbody tr.row-link:hover {
+    background: var(--surface-2);
+  }
+  .tbl tbody tr.row-sel {
+    background: var(--brand-soft);
+    box-shadow: 2px 0 0 var(--brand) inset;
+  }
+  .text-left-th th {
+    text-align: left;
+  }
+}
+
+/* Recharts: inherit the design system */
+.recharts-cartesian-grid line {
+  stroke: var(--grid);
+}
+.recharts-text {
+  fill: var(--muted);
+  font-size: 11px;
+  font-family: var(--font-mono);
+}
+.recharts-tooltip-wrapper {
+  outline: none;
+}
+
+@media print {
+  aside,
+  nav {
+    display: none !important;
+  }
+}

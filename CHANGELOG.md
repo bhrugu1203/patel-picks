@@ -4,6 +4,40 @@ All notable changes to Patel Picks Pro. Dates are US Eastern.
 
 ## [Unreleased]
 
+### Phase 1: The new site (2026-12-01)
+
+Added
+- `app/`: the new website and installable phone app (Vite, React, TypeScript, Tailwind, Recharts). Pages:
+  Today's Slate, Prop Explorer, Player, Game Simulations, Game, Line Movement, Parlay Builder, Track Record,
+  Bankroll, Model Health, Pick Cards and Settings. Dark and light mode, keyboard search (⌘K), mobile tab bar.
+- `python -m pp publish`: builds small JSON files for the site from the v1 board and the Pro database
+  (≈3.9 MB in total, split per league instead of one 12 MB file).
+- Bankroll tracker stored in the browser: CLV against the no-vig close, drawdown and streaks, CSV
+  import/export, and a Monte Carlo variance simulator.
+- Responsible gambling: daily and weekly loss limits that hide picks, a take-a-break timer that cannot be
+  shortened, 1-800-GAMBLER on every page and every share card.
+- Model Health page: an honest verdict for every backtest (edge, promising, calibrated, no edge, too little
+  data, assumed prices), plus the live record next to it.
+- Teams and records from ESPN (team colours, short names) for team badges; no logos are used.
+- Tests for the publisher (98% total coverage) and unit tests for the site's odds math and bet tracker;
+  CI now lints, tests and builds the app.
+
+Changed
+- `update.yml` now also runs the Pro ingest, publishes the site data, builds `app/` and deploys it. The
+  original board moves to `/classic/` (its parlay app to `/classic/parlay/`, with a redirect from `/parlay/`).
+  `pro-ingest.yml` is folded into it and removed.
+- Python 3.12 for every workflow.
+
+Fixed
+- ESPN sometimes sends `null` odds entries; they crashed the whole ingest. They are now skipped, and one
+  league failing no longer stops the others.
+
+Honest status
+- The site shows v1 picks. Live v1 best bets: 574–531, −18.6 units (−1.7% ROI), though 58.7% beat the
+  closing line. All priced plays: −296.5 units (−4.1%). Parlays: −152.6 units (−16.2%).
+- Backtests: NBA props show an edge; NHL props are promising; MLB props are calibrated but not profitable;
+  the NFL props backtest used assumed prices, so it proves nothing; game lines show no edge.
+
 ### Phase 0: Foundation (2026-12-01)
 
 Added
