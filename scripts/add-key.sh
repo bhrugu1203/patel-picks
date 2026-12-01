@@ -22,9 +22,18 @@ command -v gh >/dev/null || { echo "Install the GitHub CLI first: https://cli.gi
 gh auth status >/dev/null 2>&1 || { echo "Sign in first: gh auth login" >&2; exit 1; }
 REPO="$(gh repo view --json nameWithOwner -q .nameWithOwner)"
 
-printf 'Paste your %s (from %s), then press Enter. It will not show: ' "$NAME" "$SITE"
-IFS= read -rs KEY
-echo
+if command -v pbpaste >/dev/null; then
+  # macOS: read the key from the clipboard, so nothing has to be pasted into hidden input.
+  printf 'Copy your %s (from %s) with Cmd+C, then come back here and press Enter.\n' "$NAME" "$SITE"
+  printf '(Or type it, hidden, and press Enter.) '
+  IFS= read -rs KEY
+  echo
+  [ -n "$KEY" ] || KEY="$(pbpaste)"
+else
+  printf 'Paste your %s (from %s), then press Enter. It will not show: ' "$NAME" "$SITE"
+  IFS= read -rs KEY
+  echo
+fi
 KEY="$(printf '%s' "$KEY" | tr -d '[:space:]')"
 [ -n "$KEY" ] || { echo "No key entered. Nothing changed." >&2; exit 1; }
 
