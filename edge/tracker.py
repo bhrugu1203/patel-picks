@@ -39,9 +39,10 @@ def _con():
 
 
 def grade_of(ev, p) -> str:
-    """Same grade the site shows: value against the price, plus hit chance."""
+    """Same grade the site shows. Live, edges above 6% lost in both halves of the season while 3-6% held up,
+    so the top grade is the believable band and anything bigger is '?' (check the news before trusting it)."""
     if ev is not None and ev == ev:
-        return "A+" if ev >= 0.10 and p >= 0.55 else "A" if ev >= 0.06 else "B" if ev >= 0.03 else "C"
+        return "?" if ev > 0.06 else "A" if ev >= 0.03 else "B" if ev >= 0.015 else "C"
     return "A" if p >= 0.64 else "B" if p >= 0.58 else "C"
 
 
@@ -166,6 +167,7 @@ def summary() -> dict:
         return out
     for lg, s in best.groupby("league"):
         out["by_league"][lg] = _rec(s)
+    plays = plays.assign(grade=[grade_of(e, p) for e, p in zip(plays["ev"], plays["p"])])
     for key, col in (("by_grade", "grade"), ("by_side", "side"), ("by_stat", "label"), ("plays_by_league", "league")):
         for k, s in plays.groupby(col):
             out[key][k] = _rec(s)

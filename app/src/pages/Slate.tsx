@@ -34,8 +34,10 @@ export default function Slate() {
   const picks = useMemo(() => {
     if (!slate.data) return []
     if (market === 'likely') return leaguePicks(slate.data.likely)
+    // believable edges first; '?' (more than 6% from the market) lost live, so it sinks to the bottom
     const base = leaguePicks(slate.data.picks).filter((p) => (p.ev ?? 0) >= s.evMin)
-    return market === 'value' ? base.filter((p) => p.grade === 'A+' || p.grade === 'A') : base
+      .sort((a, b) => Number(a.grade === '?') - Number(b.grade === '?'))
+    return market === 'value' ? base.filter((p) => p.grade === 'A') : base
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [slate.data, market, s.league, s.evMin, activeDay])
 
@@ -76,7 +78,7 @@ export default function Slate() {
 
       <div className="mb-4 grid grid-cols-4 gap-3 max-xl:grid-cols-2 max-sm:gap-2">
         <Kpi label="+EV opportunities" value={allPositive.length}
-          foot={<>EV ≥ {pct(s.evMin, 0)} · <span className="text-pos">{allPositive.filter((p) => p.grade === 'A+' || p.grade === 'A').length} grade A</span></>} />
+          foot={<>EV ≥ {pct(s.evMin, 0)} · <span className="text-pos">{allPositive.filter((p) => p.grade === 'A').length} grade A</span></>} />
         <Kpi label="Beat the closing line" value={pct(ov?.clv_beat)} tone={ov?.clv_beat != null && ov.clv_beat > 0.5 ? 'pos' : null}
           hint="Share of posted best bets whose price or line was better than the closing number. Above 50% is a sign of a real edge."
           foot="Best bets, season to date" />

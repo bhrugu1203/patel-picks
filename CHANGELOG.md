@@ -4,6 +4,30 @@ All notable changes to Patel Picks Pro. Dates are US Eastern.
 
 ## [Unreleased]
 
+### Model audit (2026-12-01)
+
+Found from the live record (7,317 graded priced plays, Nov 10 - Dec 1) and a re-run of every backtest.
+
+Fixed
+- **Backtest hindsight leak.** The "teammates missing" feature was built from who actually played, so the
+  backtest knew about late scratches the live model can't. It now counts only absences known before tip-off
+  (missed the team's previous game too). NBA props at 2%+ EV drop from +5.3% to about +1% ROI, with a
+  range that includes zero. That is much closer to the live result. Calibration is refit on the honest data: the NBA weight on the model
+  falls from 0.36 to 0.15 and the rebounds over-lean disappears. Honest numbers for every league are in PLAN.md 12a.
+- **Forced overs.** The plays lists showed as many overs as unders in every league, which filled the over
+  column with bets the model priced below zero (-166u live). Plays now need positive EV, with no forced balance.
+- **Edges that are too big.** Best bets above 6% EV lost in both halves of the season (-5.8%, -12.0%) while
+  0-6% won in both (+3.5%, +15.6%). Picks more than 6% from the market no longer become best bets, plays or
+  the play of the day. They stay visible, graded `?` ("check the news").
+
+Changed
+- Grades: A is 3-6% EV, B 1.5-3%, C below that, `?` above 6%. The old scale gave A and A+ to the band that
+  lost most. Track Record "by grade" regrades history on the new scale.
+- Parlay Builder skips legs more than 6% from the market.
+- Best-bet gate ignores backtests run on assumed -110 prices. With the honest backtest no league passes the
+  gate right now, so there are no "best bets" until one does. Positive-EV plays, the play of the day and
+  the pick list still run.
+
 ### Phase 1: The new site (2026-12-01)
 
 Added

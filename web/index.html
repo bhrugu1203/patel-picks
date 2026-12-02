@@ -919,7 +919,7 @@ function addBtn(x){return x.price!=null?`<button class="odds add ${inSlip(x)?"on
   :`<span class="odds" title="The sportsbook posted this line without a price">—<small>No odds yet</small></span>`}
 /* ----- picks: one list per direction, priced plays first, unpriced lines (NFL) tagged ----- */
 function grade(x){
-  if(x.ev!=null)return x.ev>=.10&&x.p>=.55?"A+":x.ev>=.06?"A":x.ev>=.03?"B":"C";
+  if(x.ev!=null)return x.ev>.06?"?":x.ev>=.03?"A":x.ev>=.015?"B":"C";
   return x.p>=.64?"A":x.p>=.58?"B":"C"}
 const gScore=x=>x.ev!=null?x.ev+.5*(x.p-.5):.6*(x.p-.5)-.02;
 const edgeOf=x=>x.proj==null||!x.line?0:(x.side==="over"?1:-1)*(x.proj-x.line)/Math.max(1,x.line);
@@ -1056,7 +1056,7 @@ function pageBest(){
    <select data-f="pl"><option value="">All prop types</option>${labels.map(l=>`<option ${F.pl===l?"selected":""}>${esc(l)}</option>`).join("")}</select>
    <div class="seg">${[["value","Best value"],["hit","Highest hit %"],["edge","Biggest edge"]].map(([k,n])=>`<button data-set="ps:${k}" class="${(F.ps||"value")===k?"on":""}">${n}</button>`).join("")}</div></div>`}
   ${body}
-  <p class="note" style="margin-top:12px">Grade combines value against the price with hit chance: A+ is 10%+ expected value with at least a 55% chance. Plays without odds are graded on hit chance alone.</p>`}
+  <p class="note" style="margin-top:12px">Grade is value against the price: A is 3-6% expected value, B 1.5-3%, C below that. ? means the model is more than 6% away from the market, which lost money live; check the news first. Plays without odds are graded on hit chance alone.</p>`}
 
 function sportTabs(key){return league!=="all"?"":`<div class="seg" style="margin-bottom:16px">${["nfl","nba","nhl","mlb"].map(l=>`<button data-set="${key}:${l}" class="${effLg(key)===l?"on":""}">${LGN[l]}</button>`).join("")}</div>`}
 function pageTeams(){

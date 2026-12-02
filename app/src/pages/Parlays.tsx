@@ -10,6 +10,8 @@ import { buildRisky, KALSHI_RISKY, RISKY_TIERS } from '../lib/parlayTiers'
 import { useSettings } from '../lib/settings'
 
 const LEAGUES = ['nba', 'nhl', 'nfl']
+// legs more than 6% from the market lost money live as single bets; they don't belong in a parlay either
+const MAX_LEG_EV = 0.06
 
 export default function Parlays() {
   const s = useSettings()
@@ -27,7 +29,7 @@ export default function Parlays() {
     const now = new Date()
     const isK = venue === 'kalshi'
     if (isK && !kalshi.data) return none
-    const legs = isK ? kalshiLegs(slate, kalshi.data!.markets, kalshi.data!.calibration) : slate.legs.filter((l) => l.price != null)
+    const legs = isK ? kalshiLegs(slate, kalshi.data!.markets, kalshi.data!.calibration) : slate.legs.filter((l) => l.price != null && (l.ev == null || l.ev <= MAX_LEG_EV))
     const std = isK ? KTIERS : TIERS
     const riskyTiers = isK ? KALSHI_RISKY : RISKY_TIERS
     const a = buildSet(legs, day, sport, now, std, slate.corr)

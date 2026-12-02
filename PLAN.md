@@ -337,6 +337,50 @@ Every job logs to the `pipeline_runs` table and the Actions log; failures post t
 
 ---
 
+## 12a. Model audit and owner's priorities (December 1, 2026)
+
+**The honest position:** no part of the model is proven to beat the market live yet. The live record lost
+296.5 units over 7,317 graded priced plays (Nov 10 - Dec 1). The changes below remove the clearest leaks.
+They are judged on the live record's two halves and on a backtest without hindsight.
+
+### What was wrong
+
+| Problem | Evidence | Fix (shipped) |
+|---|---|---|
+| Backtest used hindsight | The "teammates missing" feature came from who actually played. Without it, NBA props at 2%+ EV went from +5.3% to about +1% ROI. | Absences count only if known before the game (player also missed the previous game) |
+| Forced overs | Plays lists showed as many overs as unders. Over plays the model priced at or below 0 EV lost 166u. | Plays need positive EV; no forced balance |
+| Edges too big to be true | Best bets above 6% EV: -5.8% and -12.0% in the two halves. 0-6%: +3.5% and +15.6%. | Above 6% is graded `?` (check the news) and never becomes a best bet, play, play of the day or parlay leg |
+| Grades upside down | Old grade A (6%+ EV): -10.7% and -7.1%. Grade C (under 3%): +1.7% in both halves. | A = 3-6%, B = 1.5-3%, C below, `?` above 6% |
+
+### Backtest after the fix (props, 2%+ EV, flat bets; [95% range])
+
+| League | Before (with hindsight) | After, all bets | After, priced before the game | Read |
+|---|---|---|---|---|
+| NBA | +7.2% [+4.0, +10.6] | +1.1% [-1.9, +4.0] | +2.3% [-2.8, +7.6] | Break-even to small edge; not proven |
+| NHL | +0.7% [-4.3, +5.7] | -1.5% [-6.1, +3.8] | -4.8% [-11.1, +1.8] | No edge |
+| MLB | -3.3% [-6.9, +0.5] | -2.2% [-5.6, +1.3] | -1.0% [-6.0, +4.1] | No edge |
+| NFL | +9.6% [+5.0, +13.9] | +8.9% [+5.2, +12.7] | +9.1% [+3.0, +14.2] | Looks good, but **prices are assumed -110** (no real NFL prices yet), so it proves nothing until the Odds API prices come in |
+
+Calibration refit on this data trusts the model about half as much in the NBA (weight 0.36 -> 0.15) and
+drops the NBA rebounds over-lean (+0.107 -> -0.008). Expect fewer, smaller edges on the board.
+
+### What to do next, in order
+
+1. **Judge the fixes on new games only.** Two weeks of live results under the new rules, compared against the
+   two old halves. The fixes were chosen using the live record, so that record can't prove them.
+2. **Price timing and line shopping (NFL first).** Live, plays where the line moved against us by close
+   lost 15.1%. Prices taken 26h before kickoff (the credit guard) are the cheapest way to get early numbers.
+   Check the best PA book, not only DraftKings.
+3. **Lineups and minutes.** The biggest single input to a prop is minutes. Use the official NBA injury
+   report and confirmed starters before tip-off, refresh projections, and drop plays whose player status changed.
+4. **Calibration per side.** Some stats carry a fixed lean (NBA rebounds +0.107 toward overs, which lost
+   64u live). Refit each calibration with a time-decay weight and check the lean against the live record.
+5. **Parlays.** Posted parlays are 203-742 (-16.2% ROI) and the SAFE tier often shows negative EV. Either
+   build only from legs that pass the single-bet rules and show only positive-EV parlays, or label every
+   parlay as entertainment. Recommended: the first.
+6. **Publish gate.** Nothing is called an "edge" on Model Health unless its pregame-only backtest and
+   at least 300 live bets both have a 95% low end above zero.
+
 ## 12. Roadmap
 
 Sport order follows today's calendar:

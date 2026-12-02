@@ -112,7 +112,7 @@ export function PickDetail({ pick, onClose }: { pick: Pick | null; onClose?: () 
         </button>
       </div>
       <p className="px-4 pb-4 text-[11.5px] text-muted">
-        Grade {pick.grade} picks: see their real results on <Link className="text-brand" to="/record">Track Record</Link>.
+        {pick.grade === '?' ? 'The model is more than 6% away from the market here. Edges this big lost money live, usually because the market knew news first. Check injuries and lineups before betting.' : `Grade ${pick.grade} picks:`} See every grade's real results on <Link className="text-brand" to="/record">Track Record</Link>.
         {stake != null && ` Suggested stake ${units(stake, 2).replace('+', '')} with your settings.`}
       </p>
     </aside>

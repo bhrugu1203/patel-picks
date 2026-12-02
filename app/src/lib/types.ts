@@ -50,7 +50,7 @@ export interface Pick {
   fair: number | null
   proj: number | null
   conf: number | null
-  grade: 'A+' | 'A' | 'B' | 'C'
+  grade: 'A' | 'B' | 'C' | '?'
   proven: boolean
   why: Why
   hit_l10: { over: number; n: number } | null

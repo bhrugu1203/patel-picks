@@ -54,16 +54,17 @@ export function Kpi({ label, value, tone, foot, hint, spark }: {
 }
 
 const GRADE_STYLE: Record<string, string> = {
-  'A+': 'text-pos bg-pos-soft',
   A: 'text-pos bg-pos-soft',
   B: 'text-brand bg-brand-soft',
-  C: 'text-warn bg-warn-soft',
+  C: 'text-ink-2 bg-surface-3',
+  '?': 'text-warn bg-warn-soft',
 }
 
 export function Grade({ g, big }: { g: string; big?: boolean }) {
   return (
-    <span className={cx('inline-flex items-center rounded font-semibold', big ? 'px-2 py-0.5 text-[12px]' : 'px-1.5 py-px text-[11px]', GRADE_STYLE[g] ?? 'bg-surface-3 text-ink-2')}>
-      {big ? `Grade ${g}` : g}
+    <span className={cx('inline-flex items-center rounded font-semibold', big ? 'px-2 py-0.5 text-[12px]' : 'px-1.5 py-px text-[11px]', GRADE_STYLE[g] ?? 'bg-surface-3 text-ink-2')}
+      title={g === '?' ? 'More than 6% away from the market. Edges that big lost money live: the market usually knows something.' : undefined}>
+      {big ? (g === '?' ? 'Check the news' : `Grade ${g}`) : g}
     </span>
   )
 }

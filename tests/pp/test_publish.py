@@ -234,10 +234,11 @@ def test_iso() -> None:
 @pytest.mark.parametrize(
     ("ev", "p", "want"),
     [
-        (0.12, 0.56, "A+"),
-        (0.12, 0.5, "A"),
+        (0.12, 0.56, "?"),
+        (0.061, 0.5, "?"),
         (0.06, 0.5, "A"),
-        (0.03, 0.5, "B"),
+        (0.03, 0.5, "A"),
+        (0.02, 0.5, "B"),
         (0.01, 0.5, "C"),
         (None, 0.65, "A"),
         (float("nan"), 0.6, "B"),
@@ -287,9 +288,7 @@ def test_board_dedupes_filters_and_sorts() -> None:
     ids = [p["id"] for p in b["picks"]]
     assert ids == [f"nba:{GID}|p1|pts|over", f"nba:{GID}|p5|pts|under"]  # dup, low-EV and no-EV dropped
     p1 = b["picks"][0]
-    assert (
-        p1["p_nv"] == 0.45 and p1["open_line"] == 19.5 and p1["grade"] == "A+" and p1["day"] == "2026-12-01"
-    )
+    assert p1["p_nv"] == 0.45 and p1["open_line"] == 19.5 and p1["grade"] == "?" and p1["day"] == "2026-12-01"
     assert b["picks"][1]["p_nv"] is None  # FanDuel has no offer
     assert set(b["potd"]) == {"all"} and b["likely"][0]["grade"] == "A"
     assert (

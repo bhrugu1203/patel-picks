@@ -111,7 +111,8 @@ def iso(dt: datetime | None) -> str | None:
 def grade_of(ev: float | None, p: float) -> str:
     """Same grade the v1 board and its track record use, so a pick's grade can be checked against history."""
     if ev is not None and not math.isnan(ev):
-        return "A+" if ev >= 0.10 and p >= 0.55 else "A" if ev >= 0.06 else "B" if ev >= 0.03 else "C"
+        # live: edges above 6% lost in both halves; 3-6% held up. '?' means check the news first.
+        return "?" if ev > 0.06 else "A" if ev >= 0.03 else "B" if ev >= 0.015 else "C"
     return "A" if p >= 0.64 else "B" if p >= 0.58 else "C"
 
 
