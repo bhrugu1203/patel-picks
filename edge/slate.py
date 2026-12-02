@@ -20,6 +20,10 @@ from .ingest import ROOT
 warnings.filterwarnings("ignore")
 ET = ZoneInfo("America/New_York")
 PER_SIDE = 30  # plays per direction per league on the overs/unders lists
+# Live record Nov 10 - Dec 1: best bets above 6% EV lost in both halves (-5.8%, -12.0% ROI, 676 bets) while
+# 0-6% won in both (+3.5%, +15.6%). A big disagreement with the market usually means the market knows
+# something the model doesn't (late news), so those stay visible but never become best bets or plays.
+MAX_EV = 0.06
 LOOKAHEAD = {"nfl": 7, "nba": 2, "nhl": 2, "mlb": 2}
 SKIP_STATUS = {"out", "injured reserve", "suspension", "doubtful", "ir", "inactive", "not with team"}
 RECENT_GAMES = {"nfl": 4, "nba": 10, "nhl": 10, "mlb": 10}
@@ -236,9 +240,22 @@ def proven_thresholds() -> dict:
         return out
     rep = json.loads(f.read_text())
     for lg, v in (rep.get("props") or {}).items():
+        if v.get("assumed_prices"):  # tested on made-up -110 prices: proves nothing
+            out[lg] = None
+            continue
         rows = v.get("bets_pregame_only") or []
         ok = [r["min_ev"] for r in rows if r.get("roi_lo") is not None and r["roi_lo"] > 0]
         out[lg] = min(ok) if ok else None
+    return out
+
+
+def _uniq(xs: list[dict]) -> list[dict]:
+    seen, out = set(), []
+    for x in xs:
+        k = (x["game_id"], x["player_id"], x["stat"], x["side"])
+        if k not in seen:
+            seen.add(k)
+            out.append(x)
     return out
 
 
@@ -503,7 +520,7 @@ def boards(priced: list[dict], top: int = 25) -> dict:
                         side = o["side"]
                         evv = o["ev_" + side]
                         need = proven.get(lg["league"])
-                        ok = need is not None and evv >= need
+                        ok = need is not None and need <= evv <= MAX_EV
                         value.append({**base, "side": side, "price": o[side], "p": o["p_" + side],
                                       "ev": evv, "fair": o["fair_" + side], "score": o["score"] if ok else 0.0,
                                       "proven": ok, "min_ev": need})
@@ -547,14 +564,14 @@ def boards(priced: list[dict], top: int = 25) -> dict:
                 seen_.add(x["player_id"])
                 out_.append(dict(x))
         return out_[:k]
+    # plays: positive expected value only, at a believable size. No forced balance between overs and unders:
+    # filling the over column with bets the model priced below zero lost 166u live.
     overs, unders = [], []
     for lgname in {x["league"] for x in all_sides}:
-        pool = [x for x in all_sides if x["league"] == lgname and x["price"] is not None and x["p"] >= 0.5]
-        o = _top([x for x in pool if x["side"] == "over"], PER_SIDE)
-        u = _top([x for x in pool if x["side"] == "under"], PER_SIDE)
-        k = min(len(o), len(u))
-        overs += o[:k]
-        unders += u[:k]
+        pool = [x for x in all_sides if x["league"] == lgname and x["price"] is not None and x["p"] >= 0.5
+                and x["ev"] is not None and 0 < x["ev"] <= MAX_EV]
+        overs += _top([x for x in pool if x["side"] == "over"], PER_SIDE)
+        unders += _top([x for x in pool if x["side"] == "under"], PER_SIDE)
     rank = lambda x: -((x["ev"] or 0) + 0.5 * (x["p"] - 0.5))
     overs.sort(key=rank)
     unders.sort(key=rank)
@@ -574,4 +591,4 @@ def boards(priced: list[dict], top: int = 25) -> dict:
         if bp and len(bp) > 1:  # every book's price for this exact bet, so the slip can compare them
             x["books"] = bp
     return {"sheet": sheet, "value": value, "likely": lk, "leans": ln, "overs": overs, "unders": unders, "game_edges": games[:40],
-            "proven": proven, "parlays": I.parlays(sheet, lk, prices)}
+            "proven": proven, "parlays": I.parlays(_uniq(sheet + overs + unders), lk, prices)}

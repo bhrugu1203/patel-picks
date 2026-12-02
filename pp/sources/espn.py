@@ -185,6 +185,7 @@ def parse_scoreboard(
         )
         for c in (home, away):
             t = c["team"]
+            rec = next((r.get("summary") for r in c.get("records") or [] if r.get("type") == "total"), None)
             team_rows[str(t["id"])] = {
                 "league": league,
                 "team_id": str(t["id"]),
@@ -195,9 +196,13 @@ def parse_scoreboard(
                 "lon": None,
                 "dome": None,
                 "updated_at": captured,
+                "short": t.get("shortDisplayName") or t.get("name"),
+                "color": t.get("color"),
+                "record": rec,
             }
         for odds in comp.get("odds") or []:
-            odds_rows.extend(_odds_rows(gid, odds, captured))
+            if isinstance(odds, dict):  # ESPN sometimes sends null entries
+                odds_rows.extend(_odds_rows(gid, odds, captured))
     return games, game_rows, list(team_rows.values()), odds_rows
 
 

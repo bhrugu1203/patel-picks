@@ -82,6 +82,7 @@ def test_skips_incomplete_events_and_handles_old_odds_layout() -> None:
             "awayTeamOdds": {"moneyLine": 130},
         },
         {"provider": None},
+        None,
     ]
     broken = {"id": "x", "date": ev["date"], "competitions": [{"competitors": []}]}
     games, _, _, odds = espn.parse_scoreboard("nba", {"events": [ev, broken]})
