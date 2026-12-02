@@ -61,9 +61,13 @@ BetRivers and Fanatics prices on every sport, get a key at https://the-odds-api.
 ODDS_API_KEY=your_key_here
 ```
 
-The free tier is 500 credits a month; one game with all NFL prop markets costs about 12 credits, so
-keep `--books-every` at 30+ minutes on the free tier, or upgrade for faster refreshes. Every pull is
-saved to the database, which builds a priced NFL history the backtest can use later.
+The free tier is 500 credits a month, so pulls are rationed (`edge/books.py`, credit guard):
+only NFL is priced by default (`ODDS_LEAGUES=nfl`; ESPN already prices NBA and NHL props), each game is
+priced once, about a day before kickoff, with the four core markets (passing, rushing and receiving
+yards, receptions: 4 credits a game), and a rolling 7-day allowance plus a 50-credit reserve keep a full
+month under 500. A busy NFL month (about 70 games) uses about 280 credits. Prices are saved to the
+database and reused on every later run, which also builds a priced NFL history for the backtest.
+A game whose props the free ESPN feed already prices is never bought, whatever the league.
 
 ## How a projection is made
 
