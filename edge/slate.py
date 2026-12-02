@@ -249,6 +249,16 @@ def proven_thresholds() -> dict:
     return out
 
 
+def _uniq(xs: list[dict]) -> list[dict]:
+    seen, out = set(), []
+    for x in xs:
+        k = (x["game_id"], x["player_id"], x["stat"], x["side"])
+        if k not in seen:
+            seen.add(k)
+            out.append(x)
+    return out
+
+
 def _offer(p_model: float, beta, over_price, under_price) -> dict:
     """Chance of each side and expected value at the posted price."""
     has_price = over_price == over_price and under_price == under_price and over_price is not None and under_price is not None
@@ -581,4 +591,4 @@ def boards(priced: list[dict], top: int = 25) -> dict:
         if bp and len(bp) > 1:  # every book's price for this exact bet, so the slip can compare them
             x["books"] = bp
     return {"sheet": sheet, "value": value, "likely": lk, "leans": ln, "overs": overs, "unders": unders, "game_edges": games[:40],
-            "proven": proven, "parlays": I.parlays(sheet, lk, prices)}
+            "proven": proven, "parlays": I.parlays(_uniq(sheet + overs + unders), lk, prices)}

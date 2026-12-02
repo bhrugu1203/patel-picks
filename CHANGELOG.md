@@ -23,7 +23,12 @@ Fixed
 Changed
 - Grades: A is 3-6% EV, B 1.5-3%, C below that, `?` above 6%. The old scale gave A and A+ to the band that
   lost most. Track Record "by grade" regrades history on the new scale.
-- Parlay Builder skips legs more than 6% from the market.
+- Parlays. Posted record by type: Safest 2-leg +17.2% (hit 49% vs 45% predicted), Value 2-leg -9.7%,
+  Value 3-leg -30.7% (hit 10% vs 18% predicted), Longshot 4-leg -34.6% (6% vs 10%). The value tiers filled
+  up on the overconfident high-EV legs. Now every leg must be 0-6% EV (Safest: not worse than -1%), value
+  parlays draw from the positive-EV plays instead of the empty best-bet sheet, and no parlay below 0% EV is
+  posted or shown: the builder used to fall back to a losing ticket when nothing qualified. Parlay Builder
+  shows the record by type with predicted vs actual hit rates.
 - Best-bet gate ignores backtests run on assumed -110 prices. With the honest backtest no league passes the
   gate right now, so there are no "best bets" until one does. Positive-EV plays, the play of the day and
   the pick list still run.

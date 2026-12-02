@@ -31,6 +31,7 @@ export interface Tier {
   floorP: number
   maxCost: number
   minEV: number
+  maxEV?: number
   minParlayEV: number
 }
 export interface ReadSlate {
@@ -42,6 +43,7 @@ export interface ReadSlate {
   graded: Record<string, string>
   corr: unknown
 }
+export const MAX_LEG_EV: number
 export const TIERS: Tier[]
 export const KTIERS: Tier[]
 export function readSlate(d: unknown): ReadSlate

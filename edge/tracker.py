@@ -162,7 +162,7 @@ def summary() -> dict:
     leans = picks[picks["src"] == "lean"] if not picks.empty else picks
     out = {"overall": _rec(best), "plays": _rec(plays), "leans": _rec(leans), "by_league": {}, "by_day": [], "recent": [],
            "by_grade": {}, "by_side": {}, "by_stat": {}, "plays_by_league": {},
-           "parlays": _rec(parl), "parlay_recent": []}
+           "parlays": _rec(parl), "parlays_by_name": {}, "parlay_recent": []}
     if picks.empty:
         return out
     for lg, s in best.groupby("league"):
@@ -180,6 +180,10 @@ def summary() -> dict:
             "close_line", "close_price", "actual", "result", "profit", "grade", "src"]
     out["recent"] = picks[cols].head(200).astype(object).where(picks[cols].head(200).notna(), None).to_dict("records")
     if not parl.empty:
+        for k, s in parl.groupby("name"):
+            g = s[s["result"].isin(["win", "loss"])]
+            # predicted next to actual: shows whether the model's parlay chances hold up
+            out["parlays_by_name"][k] = {**_rec(s), "pred": round(float(g["p"].mean()), 4) if len(g) else None}
         pc = ["posted", "name", "legs", "price", "p", "result", "profit"]
         out["parlay_recent"] = parl[pc].head(60).astype(object).where(parl[pc].head(60).notna(), None).to_dict("records")
     return out

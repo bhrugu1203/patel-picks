@@ -605,6 +605,7 @@ def build_record(slate: Json) -> Json:
         "by_stat",
         "plays_by_league",
         "parlays",
+        "parlays_by_name",
         "parlay_recent",
     )
     out = {k: r.get(k) for k in keys}

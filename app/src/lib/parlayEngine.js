@@ -3,17 +3,21 @@
 // app builds the same SAFE / SOLID / BOLD parlays. No DOM here: tests run it in Node.
 
 // ---------------------------------------------------------------- tiers
-export const MIN_EV = -0.04;
+export const MIN_EV = -0.01;
+// Live record (Nov 10 - Dec 1): single bets more than 6% from the market lost in both halves, and posted
+// parlays built from them hit far less often than predicted (Value 3-leg: 17.6% predicted, 10.4% actual).
+// Legs above this are left out of every parlay.
+export const MAX_LEG_EV = 0.06;
 export const POOL = 18;
 export const LOCK_HOUR = 11;
 
 const tier = (name, legs, minP, valueWeight, blurb, o = {}) =>
-  ({ name, legs, minP, valueWeight, blurb, floorP: 0.56, maxCost: 1, minEV: MIN_EV, minParlayEV: 0, ...o });
+  ({ name, legs, minP, valueWeight, blurb, floorP: 0.56, maxCost: 1, minEV: MIN_EV, maxEV: MAX_LEG_EV, minParlayEV: 0, ...o });
 
 export const TIERS = [
   tier("SAFE", 2, 0.64, 0, "Two of the surest props on the board."),
-  tier("SOLID", 3, 0.60, 0.5, "Three strong props, leaning toward good prices."),
-  tier("BOLD", 4, 0.56, 1, "Bigger payout. Every leg still has the model on its side."),
+  tier("SOLID", 3, 0.60, 0.5, "Three strong props, each one a good bet on its own.", { minEV: 0 }),
+  tier("BOLD", 4, 0.56, 1, "Bigger payout. Every leg is a good bet on its own.", { minEV: 0 }),
 ];
 export const KTIERS = [
   tier("SAFE", 2, 0.64, 0, "Two of the surest props on Kalshi.", { floorP: 0.56, maxCost: 0.86 }),
@@ -329,7 +333,7 @@ export function kalshiLegs(slate, markets, calib) {
 const boost = (l) => (l.ev == null ? 1 : Math.max(0.5, 1 + l.ev));
 
 function buildTierAt(spec, minP, pool, avoid, corr, gate) {
-  const ok = pool.filter((l) => l.p >= minP && (l.ev == null || l.ev >= spec.minEV) && (l.cost == null || l.cost <= spec.maxCost));
+  const ok = pool.filter((l) => l.p >= minP && (l.ev == null || (l.ev >= spec.minEV && l.ev <= (spec.maxEV ?? MAX_LEG_EV))) && (l.cost == null || l.cost <= spec.maxCost));
   const score1 = (l) => l.p * boost(l) ** spec.valueWeight;
   const seen = new Set();
   const cand = ok.sort((a, b) => score1(b) - score1(a))
@@ -373,13 +377,11 @@ function buildTierAt(spec, minP, pool, avoid, corr, gate) {
   return [];
 }
 
+/** Never falls back to a parlay below the tier's EV floor: an empty tier beats a losing ticket. */
 export function buildTier(spec, pool, avoid, corr) {
-  for (const gate of [true, false]) {
-    const lowest = gate ? Math.max(spec.floorP, spec.minP - 0.04) : spec.floorP;
-    for (let minP = spec.minP; minP >= lowest - 1e-9; minP -= 0.02) {
-      const r = buildTierAt(spec, minP, pool, avoid, corr, gate);
-      if (r.length) return r;
-    }
+  for (let minP = spec.minP; minP >= spec.floorP - 1e-9; minP -= 0.02) {
+    const r = buildTierAt(spec, minP, pool, avoid, corr, true);
+    if (r.length) return r;
   }
   return [];
 }

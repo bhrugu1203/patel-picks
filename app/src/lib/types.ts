@@ -244,6 +244,7 @@ export interface RecordData {
   by_stat: Record<string, Rec>
   plays_by_league: Record<string, Rec>
   parlays: Rec
+  parlays_by_name?: Record<string, Rec & { pred?: number | null }>
   parlay_recent: { posted: string; name: string; legs: string; price: number; p: number; result: string | null; profit: number | null }[]
   definitions: Record<string, string>
 }

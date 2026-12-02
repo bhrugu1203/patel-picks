@@ -10,8 +10,6 @@ import { buildRisky, KALSHI_RISKY, RISKY_TIERS } from '../lib/parlayTiers'
 import { useSettings } from '../lib/settings'
 
 const LEAGUES = ['nba', 'nhl', 'nfl']
-// legs more than 6% from the market lost money live as single bets; they don't belong in a parlay either
-const MAX_LEG_EV = 0.06
 
 export default function Parlays() {
   const s = useSettings()
@@ -29,7 +27,7 @@ export default function Parlays() {
     const now = new Date()
     const isK = venue === 'kalshi'
     if (isK && !kalshi.data) return none
-    const legs = isK ? kalshiLegs(slate, kalshi.data!.markets, kalshi.data!.calibration) : slate.legs.filter((l) => l.price != null && (l.ev == null || l.ev <= MAX_LEG_EV))
+    const legs = isK ? kalshiLegs(slate, kalshi.data!.markets, kalshi.data!.calibration) : slate.legs.filter((l) => l.price != null)
     const std = isK ? KTIERS : TIERS
     const riskyTiers = isK ? KALSHI_RISKY : RISKY_TIERS
     const a = buildSet(legs, day, sport, now, std, slate.corr)
@@ -37,6 +35,7 @@ export default function Parlays() {
     return { sets: a.map((l, i) => ({ tier: std[i], legs: l })), risky: b.map((l, i) => ({ tier: riskyTiers[i], legs: l })) }
   }, [slate, kalshi.data, venue, day, sport])
   const pr = record.data?.parlays
+  const byName = Object.entries(record.data?.parlays_by_name ?? {}).filter(([, r]) => (r.wins ?? 0) + (r.losses ?? 0) > 0)
 
   return (
     <>
@@ -50,7 +49,17 @@ export default function Parlays() {
       {pr && (
         <div className="card mb-4 border-warn/30 bg-warn-soft px-4 py-3 text-[12.5px] text-warn">
           Honest record: posted parlays are <b className="num">{pr.wins}–{pr.losses}</b> for <b className="num">{units(pr.units)}</b> ({pct(pr.roi)} ROI).
-          Parlays multiply the book's margin on every leg. Treat these as entertainment-sized bets. <Link className="underline" to="/record">Full record</Link>
+          Two-leg parlays of the surest legs have made money; longer ones hit less often than the model predicted.
+          Since Dec 2, every leg must be a good bet on its own (0–6% EV) and no parlay below 0% EV is shown. <Link className="underline" to="/record">Full record</Link>
+          {byName.length > 0 && (
+            <div className="mt-2 grid gap-x-4 gap-y-0.5 text-[12px] sm:grid-cols-2">
+              {byName.map(([k, r]) => (
+                <span key={k} className="num">
+                  {k}: {r.wins}–{r.losses}, {pct(r.roi)} ROI{r.pred != null && r.hit != null ? ` · hit ${pct(r.hit, 0)} vs ${pct(r.pred, 0)} predicted` : ''}
+                </span>
+              ))}
+            </div>
+          )}
         </div>
       )}
 
