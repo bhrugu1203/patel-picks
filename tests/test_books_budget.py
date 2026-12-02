@@ -60,6 +60,18 @@ assert len(api.odds_calls) == 3 and api.remaining == 488 and len(df) == 6, msg
 df, msg = books.fetch("nba")
 assert df.empty and "not priced" in msg and len(api.odds_calls) == 3
 
+# Games the free ESPN feed already prices are never bought
+row = lambda price: ("p1", "Pass Yards", 0, 230.5, 230.5, price, price, None)
+slate = [{"home_name": "Free Home", "props": [row(-110), row(-110), row(None)]},
+         {"home_name": "Paid Home", "props": [row(None), row(None)]}]
+assert books.free_priced(slate) == {books.norm_name("Free Home")}
+ingest.DB = pathlib.Path(tempfile.mkdtemp()) / "edge.db"
+evs = [{"id": "f1", "home_team": "Free Home", "commence_time": iso(5)},
+       {"id": "p1", "home_team": "Paid Home", "commence_time": iso(5)}]
+api3 = FakeAPI(500, evs); books._session = api3
+df, msg = books.fetch("nfl", hours_ahead=180, free_homes=books.free_priced(slate))
+assert len(api3.odds_calls) == 1 and "/p1/" in api3.odds_calls[0] and "1 game(s) already priced free" in msg, msg
+
 # Low balance: the reserve is never touched
 ingest.DB = pathlib.Path(tempfile.mkdtemp()) / "edge.db"
 api2 = FakeAPI(55, events); books._session = api2

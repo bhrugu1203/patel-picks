@@ -133,7 +133,8 @@ def main(argv=None):
                 if lg in states and states[lg]["slate"]:
                     try:
                         hours = 24 * S.LOOKAHEAD[lg] + 12
-                        book_cache[lg], msg = books.fetch(lg, hours_ahead=hours)
+                        book_cache[lg], msg = books.fetch(lg, hours_ahead=hours,
+                                                               free_homes=books.free_priced(states[lg]["slate"]))
                     except Exception as e:  # keep the loop alive on network errors
                         msg = f"error {e}"
                     status[lg + "_books"] = msg

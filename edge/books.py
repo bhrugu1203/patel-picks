@@ -115,8 +115,20 @@ def _saved(con, league: str, now: dt.datetime) -> pd.DataFrame:
     return pd.DataFrame(rows, columns=COLS)
 
 
-def fetch(league: str, hours_ahead: float = 36) -> tuple[pd.DataFrame, str]:
+def free_priced(slate_games: list[dict], share: float = 0.5) -> set[str]:
+    """Home teams (normalized) of games whose free ESPN feed already carries prop prices: never pay for those.
+    A game counts once at least `share` of its prop rows have a price."""
+    out = set()
+    for g in slate_games:
+        rows = g.get("props") or []
+        if rows and sum(r[6] is not None for r in rows) >= share * len(rows):
+            out.add(norm_name(g["home_name"]))
+    return out
+
+
+def fetch(league: str, hours_ahead: float = 36, free_homes: set[str] | None = None) -> tuple[pd.DataFrame, str]:
     """Saved prices for upcoming games, topped up with new pulls the credit allowance can afford.
+    Games in free_homes (the free feed already prices them) are never bought.
     Returns (rows, status message). Never spends below the reserve."""
     key = api_key()
     if not key:
@@ -139,7 +151,10 @@ def fetch(league: str, hours_ahead: float = 36) -> tuple[pd.DataFrame, str]:
         budget = week_allowance(remaining, spent_7d, now.date())
         done = {e for (e,) in con.execute("SELECT DISTINCT event FROM odds_pulls WHERE league = ? AND cost > 0", (league,))}
         window = min(hours_ahead, PRICE_WINDOW_H) * 3600
-        due = sorted((e for e in r.json() if e["id"] not in done and 0 <= (
+        free_homes = free_homes or set()
+        events = r.json()
+        free = [e for e in events if norm_name(e.get("home_team") or "") in free_homes]
+        due = sorted((e for e in events if e["id"] not in done and e not in free and 0 <= (
             dt.datetime.fromisoformat(e["commence_time"].replace("Z", "+00:00")) - now).total_seconds() <= window),
             key=lambda e: e["commence_time"])
         markets = [m for m in CORE[league] if MARKETS[league].get(m)]
@@ -169,6 +184,8 @@ def fetch(league: str, hours_ahead: float = 36) -> tuple[pd.DataFrame, str]:
         msg = f"priced {priced} new game(s), {df['event'].nunique()} with prices, {remaining} credits left"
         if skipped:
             msg += f"; {skipped} game(s) wait for credits"
+        if free:
+            msg += f"; {len(free)} game(s) already priced free"
         return df, msg
     finally:
         con.close()

@@ -67,6 +67,7 @@ priced once, about a day before kickoff, with the four core markets (passing, ru
 yards, receptions: 4 credits a game), and a rolling 7-day allowance plus a 50-credit reserve keep a full
 month under 500. A busy NFL month (about 70 games) uses about 280 credits. Prices are saved to the
 database and reused on every later run, which also builds a priced NFL history for the backtest.
+A game whose props the free ESPN feed already prices is never bought, whatever the league.
 
 ## How a projection is made
 
