@@ -11,6 +11,7 @@ from __future__ import annotations
 import argparse
 import os
 from datetime import date, datetime, timedelta
+from pathlib import Path
 from zoneinfo import ZoneInfo
 
 from pp import log as pplog
@@ -18,6 +19,7 @@ from pp.config import load_dotenv
 from pp.data.budget import CreditBudget
 from pp.data.http import FetchError, HttpClient
 from pp.data.store import DEFAULT_PATH, Store
+from pp.publish import site
 from pp.sources import espn
 from pp.sports.base import LEAGUES, League
 
@@ -54,6 +56,10 @@ def cmd_ingest(args: argparse.Namespace) -> int:
                     failures += 1
                     log.error("%s %s failed: %s", league, day, exc)
                     continue
+                except Exception:  # an unexpected response shape: log it, keep the other leagues going
+                    failures += 1
+                    log.exception("%s %s: could not parse the response", league, day)
+                    continue
                 for k, v in res.rows_written.items():
                     counts[k] = counts.get(k, 0) + v
         counts["failures"] = failures
@@ -86,6 +92,17 @@ def cmd_status(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_publish(args: argparse.Namespace) -> int:
+    legacy = Path(args.legacy) if args.legacy else None
+    store = Store(args.db) if Path(args.db).exists() else None
+    if store is None:
+        log.warning("no database at %s; publishing without Pro data", args.db)
+    sizes = site.publish(Path(args.out), legacy, store)
+    if store:
+        store.close()
+    return 0 if sizes else 1
+
+
 def main(argv: list[str] | None = None) -> int:
     """Entry point."""
     load_dotenv()
@@ -98,6 +115,10 @@ def main(argv: list[str] | None = None) -> int:
     pi.add_argument("--date", help="YYYY-MM-DD (US Eastern); default today")
     pi.add_argument("--days", type=int, default=1, help="number of days from --date (default 1)")
     pi.set_defaults(func=cmd_ingest)
+    pp_ = sub.add_parser("publish", help="build the website's JSON data files")
+    pp_.add_argument("--out", default="app/public/data", help="output folder (default app/public/data)")
+    pp_.add_argument("--legacy", default="web", help="folder with the v1 board's slate/stats/kalshi JSON")
+    pp_.set_defaults(func=cmd_publish)
     ps = sub.add_parser("status", help="what is in the database")
     ps.set_defaults(func=cmd_status)
     args = p.parse_args(argv)

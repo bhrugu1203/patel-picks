@@ -30,10 +30,16 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"
+          python-version: "3.12"
           cache: pip
 
-      - run: pip install -r requirements.txt
+      - run: pip install -r requirements.txt -e .
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
 
       # the database (history + pick record) lives in the Actions cache between runs
       - name: Restore database
@@ -51,8 +57,42 @@ jobs:
           gh release download db -p edge.db.gz -D data --clobber
           gunzip -f data/edge.db.gz
 
+      - name: Restore Pro database
+        id: ppcache
+        uses: actions/cache/restore@v4
+        with:
+          path: data/pp.duckdb
+          key: pp-db-${{ github.run_id }}
+          restore-keys: pp-db-
+
+      - name: Fall back to the Pro release backup
+        if: steps.ppcache.outputs.cache-matched-key == ''
+        run: |
+          mkdir -p data
+          if gh release download pp-db -p pp.duckdb.gz -D data --clobber; then
+            gunzip -f data/pp.duckdb.gz
+          else
+            echo "No Pro backup yet; starting a new database."
+          fi
+
       - name: Run the model
         run: python -u -m edge.ci
+
+      # Free ESPN schedules, scores and odds snapshots for all 8 leagues (no paid credits).
+      # A failure here must not stop the board from publishing.
+      - name: Pro ingest
+        continue-on-error: true
+        run: python -m pp ingest --days 2
+
+      - name: Publish site data
+        run: python -m pp publish --legacy web --out app/public/data
+
+      - name: Build the site
+        working-directory: app
+        run: |
+          npm ci
+          npm run build
+          bash scripts/assemble.sh
 
       - name: Save database
         if: always() && hashFiles('data/edge.db') != ''
@@ -61,17 +101,29 @@ jobs:
           path: data/edge.db
           key: edge-db-${{ github.run_id }}
 
+      - name: Save Pro database
+        if: always() && hashFiles('data/pp.duckdb') != ''
+        uses: actions/cache/save@v4
+        with:
+          path: data/pp.duckdb
+          key: pp-db-${{ github.run_id }}
+
       - name: Nightly backup (and on every manual run)
         run: |
           if [ "$(date -u +%H)" = "10" ] || [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
             gzip -c data/edge.db > edge.db.gz
             gh release upload db edge.db.gz --clobber
+            if [ -f data/pp.duckdb ]; then
+              gh release view pp-db >/dev/null 2>&1 || gh release create pp-db --title "Pro database backup" --notes "Nightly DuckDB backup for Patel Picks Pro."
+              gzip -c data/pp.duckdb > pp.duckdb.gz
+              gh release upload pp-db pp.duckdb.gz --clobber
+            fi
           fi
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: web
+          path: app/dist
 
       # GitHub sometimes can't see a just-uploaded Pages artifact yet ("Fetching artifact
       # metadata failed ... No artifacts named github-pages"), which failed the whole run even

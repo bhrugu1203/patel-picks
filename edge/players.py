@@ -54,6 +54,31 @@ PLAYER_ALPHA = {"nba"}
 ALPHA_K = 30.0  # games of weight on the league-wide spread
 
 
+
+VAC_LOOKBACK = 5  # team games that define the recent rotation
+
+
+def known_vacated(d: pd.DataFrame) -> pd.Series:
+    """log(recent rotation's usage / usage of those who also played the team's previous game), clipped 0..0.7.
+
+    Same shape as the live injury-report formula, built only from earlier games. Using the players who actually
+    appeared in a game leaks late scratches the live model can't know, and inflated backtest ROI (NBA 2%+ EV:
+    +5.3% with it, +0.1% without)."""
+    tg = d[["date", "game_id", "team_id"]].drop_duplicates(["game_id", "team_id"]).sort_values(["date", "game_id"])
+    tg["k"] = tg.groupby("team_id", sort=False).cumcount()
+    played = d[d["y"].notna() & d["base"].notna()][["game_id", "team_id", "player_id", "base"]]
+    played = played.merge(tg[["game_id", "team_id", "k"]], on=["game_id", "team_id"])
+    rows = []
+    for lag in range(1, VAC_LOOKBACK + 1):
+        rows.append(played.assign(k=played["k"] + lag, lag=lag))
+    r = pd.concat(rows, ignore_index=True).sort_values("lag").drop_duplicates(["team_id", "k", "player_id"])
+    r["act"] = r["base"].where(r["lag"] == 1, 0.0)
+    g = r.groupby(["team_id", "k"], sort=False)[["base", "act"]].sum().reset_index()
+    g["v"] = np.log(g["base"] / g["act"].replace(0, np.nan)).clip(0, 0.7)
+    tg = tg.merge(g[["team_id", "k", "v"]], on=["team_id", "k"], how="left")
+    out = d[["game_id", "team_id"]].merge(tg[["game_id", "team_id", "v"]], on=["game_id", "team_id"], how="left")
+    return pd.Series(out["v"].fillna(0).to_numpy(), index=d.index)
+
 def player_alpha(d: pd.DataFrame, mu_hist: pd.Series) -> pd.Series:
     """Each player's past overdispersion around the projection, using only earlier games, shrunk to the stat's."""
     if d.attrs.get("league") not in PLAYER_ALPHA:
@@ -286,14 +311,9 @@ def stat_frame(ctx: dict, stat: str) -> pd.DataFrame:
     d["env_fav"] = (d["mkt_win"] - 0.5).fillna(0)
     d["env_fav2"] = d["env_fav"] ** 2
 
-    # vacated usage: when teammates are missing, the remaining players absorb their share
-    present = d.groupby(["game_id", "team_id"], sort=False)["base"].transform("sum")
-    tt = d[d["y"].notna()].groupby(["date", "game_id", "team_id"], sort=False)["y"].sum().reset_index()
-    fut = d[d["y"].isna()][["date", "game_id", "team_id"]].drop_duplicates().assign(y=np.nan)
-    tt = pd.concat([tt, fut]).drop_duplicates(["game_id", "team_id"]).sort_values(["date", "game_id"]).reset_index(drop=True)
-    tt["team_ew"] = ew_prior(tt, "team_id", ["y"], 8)["y"]
-    d = d.merge(tt[["game_id", "team_id", "team_ew"]], on=["game_id", "team_id"], how="left")
-    d["vacated"] = np.log(d["team_ew"] / present.replace(0, np.nan)).clip(-0.5, 0.7).fillna(0)
+    # vacated usage: when teammates are missing, the remaining players absorb their share. Past games use only
+    # absences known before tip-off (missed the team's previous game too), never who actually played.
+    d["vacated"] = known_vacated(d)
     if "_out" in d.columns:
         # upcoming games: the listed group includes fringe players who often sit, so the
         # historical formula reads low for everyone. Measure only what injured players take away.
