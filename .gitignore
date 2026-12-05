@@ -12,3 +12,12 @@ web/slate.json
 web/stats.json
 .DS_Store
 web/kalshi.json
+
+# Patel Picks Pro
+*.egg-info/
+.coverage
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+.hypothesis/
+app/public/data/

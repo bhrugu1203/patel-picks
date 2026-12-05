@@ -1,0 +1,406 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Patel Picks Pro — Design Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&display=swap" rel="stylesheet">
+<style>
+/* ---------- Design tokens ---------- */
+:root{
+  --radius:10px;--radius-sm:6px;
+  --font:Inter,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+  --mono:"JetBrains Mono",ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+[data-theme=dark]{
+  --bg:#0a0b0d;--surface:#111316;--surface-2:#16191d;--surface-3:#1c2025;
+  --border:#22262c;--border-2:#2c3138;
+  --text:#e9ebee;--text-2:#b4bac3;--muted:#7c838d;
+  --brand:#5b8cff;--brand-soft:rgba(91,140,255,.12);
+  --pos:#2fbf71;--pos-soft:rgba(47,191,113,.12);
+  --neg:#f0565b;--neg-soft:rgba(240,86,91,.12);
+  --warn:#e9a23b;--warn-soft:rgba(233,162,59,.12);
+  --grid:#1b1e23;
+}
+[data-theme=light]{
+  --bg:#f6f7f9;--surface:#ffffff;--surface-2:#f9fafb;--surface-3:#f1f3f5;
+  --border:#e5e7eb;--border-2:#d6d9de;
+  --text:#0f1114;--text-2:#3c424b;--muted:#6b7280;
+  --brand:#2f62e8;--brand-soft:rgba(47,98,232,.08);
+  --pos:#12895a;--pos-soft:rgba(18,137,90,.08);
+  --neg:#d0343a;--neg-soft:rgba(208,52,58,.08);
+  --warn:#b06b00;--warn-soft:rgba(176,107,0,.08);
+  --grid:#eef0f3;
+}
+*{box-sizing:border-box}
+html,body{margin:0;height:100%}
+body{background:var(--bg);color:var(--text);font:13.5px/1.5 var(--font);-webkit-font-smoothing:antialiased;font-feature-settings:"cv11","ss01"}
+.num{font-family:var(--mono);font-feature-settings:"tnum";letter-spacing:-.01em}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+a{color:inherit;text-decoration:none}
+
+/* ---------- Shell ---------- */
+.app{display:grid;grid-template-columns:232px 1fr;min-height:100vh}
+.side{border-right:1px solid var(--border);background:var(--surface);display:flex;flex-direction:column;position:sticky;top:0;height:100vh}
+.logo{display:flex;align-items:center;gap:10px;padding:18px 18px 14px}
+.mark{width:28px;height:28px;border-radius:7px;background:linear-gradient(135deg,var(--brand),#8a6bff);display:grid;place-items:center;color:#fff;font-weight:700;font-size:12px;letter-spacing:-.02em}
+.wordmark{font-weight:700;font-size:14.5px;letter-spacing:-.02em}
+.tag{font-size:9.5px;font-weight:700;letter-spacing:.08em;color:var(--brand);background:var(--brand-soft);padding:2px 6px;border-radius:4px}
+.nav{padding:6px 10px;flex:1;overflow:auto}
+.nav h6{margin:16px 8px 6px;font-size:10.5px;font-weight:600;color:var(--muted);text-transform:uppercase;letter-spacing:.08em}
+.nav a{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:var(--radius-sm);color:var(--text-2);font-weight:500}
+.nav a:hover{background:var(--surface-3);color:var(--text)}
+.nav a.on{background:var(--surface-3);color:var(--text)}
+.nav a.on svg{color:var(--brand)}
+.nav svg{width:16px;height:16px;flex:none;color:var(--muted)}
+.nav .count{margin-left:auto;font-size:11px;color:var(--muted)}
+.side-foot{padding:12px;border-top:1px solid var(--border);display:grid;gap:10px}
+.status{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--muted)}
+.dot{width:7px;height:7px;border-radius:50%;background:var(--pos);box-shadow:0 0 0 3px var(--pos-soft)}
+.meter{height:4px;background:var(--surface-3);border-radius:4px;overflow:hidden}
+.meter i{display:block;height:100%;background:var(--brand)}
+.rg{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--text-2)}
+.switch{width:30px;height:17px;border-radius:9px;background:var(--border-2);position:relative;transition:.2s}
+.switch::after{content:"";position:absolute;top:2px;left:2px;width:13px;height:13px;border-radius:50%;background:#fff;transition:.2s}
+.switch.on{background:var(--brand)}.switch.on::after{left:15px}
+
+main{min-width:0}
+.top{position:sticky;top:0;z-index:5;display:flex;align-items:center;gap:14px;padding:12px 28px;background:color-mix(in srgb,var(--bg) 85%,transparent);backdrop-filter:blur(12px);border-bottom:1px solid var(--border)}
+.crumbs{font-size:12.5px;color:var(--muted)}.crumbs b{color:var(--text);font-weight:600}
+.search{margin-left:auto;display:flex;align-items:center;gap:8px;width:300px;padding:7px 10px;border:1px solid var(--border);background:var(--surface);border-radius:var(--radius-sm);color:var(--muted);font-size:12.5px}
+.kbd{margin-left:auto;font-size:10.5px;border:1px solid var(--border-2);border-radius:4px;padding:0 5px;color:var(--muted)}
+.icon-btn{width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--border);border-radius:var(--radius-sm);background:var(--surface);color:var(--text-2)}
+.icon-btn svg{width:16px;height:16px}
+.avatar{width:30px;height:30px;border-radius:50%;background:var(--surface-3);display:grid;place-items:center;font-size:11.5px;font-weight:600;color:var(--text-2);border:1px solid var(--border)}
+
+.page{padding:24px 28px 40px;max-width:1440px}
+.head{display:flex;align-items:flex-end;gap:16px;margin-bottom:18px}
+.head h1{margin:0;font-size:22px;font-weight:600;letter-spacing:-.025em}
+.head p{margin:3px 0 0;color:var(--muted);font-size:13px}
+.head .actions{margin-left:auto;display:flex;gap:8px}
+.btn{white-space:nowrap;display:inline-flex;align-items:center;gap:7px;height:32px;padding:0 12px;border-radius:var(--radius-sm);border:1px solid var(--border);background:var(--surface);font-weight:500;font-size:12.5px;color:var(--text)}
+.btn svg{width:14px;height:14px}
+.btn.primary{background:var(--brand);border-color:var(--brand);color:#fff}
+.banner{font-size:12px;color:var(--warn);background:var(--warn-soft);border:1px solid color-mix(in srgb,var(--warn) 25%,transparent);padding:7px 12px;border-radius:var(--radius-sm);margin-bottom:18px}
+
+/* ---------- Segmented sports filter ---------- */
+.seg{display:flex;gap:4px;padding:3px;background:var(--surface);border:1px solid var(--border);border-radius:8px;width:max-content;max-width:100%;overflow:auto;margin-bottom:18px}
+.seg button{padding:5px 11px;border-radius:6px;color:var(--text-2);font-weight:500;font-size:12.5px;white-space:nowrap}
+.seg button span{color:var(--muted);margin-left:5px;font-size:11.5px}
+.seg button.on{background:var(--surface-3);color:var(--text);box-shadow:0 0 0 1px var(--border-2) inset}
+
+/* ---------- KPI cards ---------- */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:18px}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius)}
+.kpi{padding:14px 16px;display:grid;grid-template-columns:1fr auto;gap:2px 10px;align-items:end}
+.kpi .l{grid-column:1/-1;font-size:12px;color:var(--muted);font-weight:500;display:flex;align-items:center;gap:6px}
+.kpi .v{font-size:22px;font-weight:600;letter-spacing:-.02em}
+.kpi .d{grid-column:1;font-size:12px;color:var(--muted)}
+.kpi svg.spark{grid-row:2/4;grid-column:2;width:88px;height:34px}
+.pos{color:var(--pos)}.neg{color:var(--neg)}.mut{color:var(--muted)}
+.info{width:13px;height:13px;border-radius:50%;border:1px solid var(--border-2);font-size:9px;display:inline-grid;place-items:center;color:var(--muted)}
+
+/* ---------- Layout ---------- */
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:12px;align-items:start}
+.card-h{display:flex;align-items:center;gap:10px;padding:13px 16px;border-bottom:1px solid var(--border)}
+.card-h h2{margin:0;font-size:14px;font-weight:600;letter-spacing:-.01em}
+.card-h .sub{color:var(--muted);font-size:12px}
+.card-h .r{margin-left:auto;display:flex;gap:6px}
+.chip{font-size:11.5px;padding:3px 8px;border:1px solid var(--border);border-radius:999px;color:var(--text-2);background:var(--surface-2)}
+.chip.on{border-color:var(--brand);color:var(--brand);background:var(--brand-soft)}
+
+/* ---------- Edges table ---------- */
+table{width:100%;border-collapse:collapse}
+th{font-size:11px;font-weight:500;color:var(--muted);text-align:right;padding:9px 12px;border-bottom:1px solid var(--border);white-space:nowrap;text-transform:uppercase;letter-spacing:.05em;background:var(--surface-2)}
+th:first-child,td:first-child{text-align:left;padding-left:16px}
+td{padding:11px 10px;border-bottom:1px solid var(--border);text-align:right;white-space:nowrap;vertical-align:middle}
+tr:last-child td{border-bottom:0}
+tbody tr{cursor:pointer;transition:background .12s}
+tbody tr:hover{background:var(--surface-2)}
+tbody tr.sel{background:var(--brand-soft);box-shadow:2px 0 0 var(--brand) inset}
+.bet{display:flex;align-items:center;gap:10px}
+.logo-s{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;font-size:10px;font-weight:700;color:#fff;flex:none}
+.bet b{display:block;font-weight:600;font-size:13px}
+.bet small{display:block;color:var(--muted);font-size:11.5px}
+.book{display:inline-flex;align-items:center;gap:6px}
+.bk{font-size:9.5px;font-weight:700;padding:2px 4px;border-radius:3px;background:var(--surface-3);color:var(--text-2);letter-spacing:.02em}
+.tier{display:inline-flex;align-items:center;gap:5px;font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:4px}
+.tier.a{color:var(--pos);background:var(--pos-soft)}
+.tier.b{color:var(--brand);background:var(--brand-soft)}
+.tier.c{color:var(--warn);background:var(--warn-soft)}
+.edgebar{display:inline-flex;align-items:center;gap:8px}
+.edgebar i{display:block;height:4px;border-radius:2px;background:var(--pos);opacity:.85}
+
+/* ---------- Detail panel ---------- */
+.detail{position:sticky;top:76px}
+.d-top{padding:16px}
+.d-top .who{display:flex;align-items:center;gap:12px}
+.d-top .who b{font-size:15px;font-weight:600;letter-spacing:-.01em}
+.d-top .who small{display:block;color:var(--muted);font-size:12px}
+.pickline{margin-top:14px;display:flex;align-items:baseline;gap:10px}
+.pickline .side{font-size:20px;font-weight:600;letter-spacing:-.02em;position:static;height:auto;border:0;background:none;display:inline}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);border-top:1px solid var(--border);border-bottom:1px solid var(--border)}
+.stats div{padding:11px 16px;border-right:1px solid var(--border)}
+.stats div:nth-child(3n){border-right:0}
+.stats div:nth-child(n+4){border-top:1px solid var(--border)}
+.stats .l{font-size:11px;color:var(--muted);display:block}
+.stats .v{font-size:15px;font-weight:600}
+.sect{padding:14px 16px;border-bottom:1px solid var(--border)}
+.sect:last-child{border-bottom:0}
+.sect h3{margin:0 0 10px;font-size:12px;font-weight:600;color:var(--text-2);display:flex;align-items:center}
+.sect h3 span{margin-left:auto;font-weight:500;color:var(--muted);font-size:11.5px}
+.factor{display:grid;grid-template-columns:1fr 70px 42px;gap:10px;align-items:center;font-size:12.5px;padding:4px 0;color:var(--text-2)}
+.factor .bar{height:5px;background:var(--surface-3);border-radius:3px;position:relative}
+.factor .bar i{position:absolute;top:0;bottom:0;border-radius:3px}
+.factor .num{text-align:right;font-size:12px}
+.books{display:grid;gap:2px}
+.books div{display:flex;align-items:center;gap:8px;padding:5px 8px;border-radius:5px;font-size:12.5px}
+.books div.best{background:var(--pos-soft)}
+.books div .num{margin-left:auto}
+.d-actions{display:flex;gap:8px;padding:14px 16px}
+.d-actions .btn{flex:1;justify-content:center}
+
+/* ---------- Games ---------- */
+.games{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-top:12px}
+.game{padding:14px 16px}
+.game .t{display:flex;align-items:center;gap:8px;font-size:11.5px;color:var(--muted);margin-bottom:10px}
+.game .t .live{color:var(--neg);font-weight:600}
+.team{display:grid;grid-template-columns:24px 1fr auto auto;gap:10px;align-items:center;padding:4px 0}
+.team .logo-s{width:24px;height:24px;font-size:9px;border-radius:6px}
+.team b{font-weight:600}
+.team .num{font-size:12.5px;color:var(--text-2);min-width:52px;text-align:right}
+.winbar{display:flex;height:5px;border-radius:3px;overflow:hidden;margin:10px 0 8px;gap:2px}
+.game .foot{display:flex;gap:14px;font-size:11.5px;color:var(--muted)}
+.game .foot b{color:var(--text);font-weight:600}
+
+footer{margin-top:28px;padding-top:16px;border-top:1px solid var(--border);color:var(--muted);font-size:11.5px;display:flex;gap:16px;flex-wrap:wrap}
+
+/* ---------- Responsive ---------- */
+@media (max-width:1180px){.grid{grid-template-columns:1fr}.detail{position:static}.kpis{grid-template-columns:repeat(2,1fr)}.games{grid-template-columns:1fr 1fr}}
+@media (max-width:760px){
+  .app{grid-template-columns:1fr}.side{display:none}
+  .top{padding:10px 16px}.search{display:none}.page{padding:16px}
+  .kpis{grid-template-columns:1fr 1fr;gap:8px}.kpi .v{font-size:18px}.kpi svg.spark{display:none}
+  .games{grid-template-columns:1fr}
+  .hide-m{display:none}
+  td:first-child{white-space:normal}.bet small{white-space:normal}
+  th:last-child,td:last-child{display:none}
+  .card-h .r{display:none}.edgebar i{display:none}
+  .crumbs{display:none}.m-logo{display:flex!important}
+  .top .icon-btn:first-of-type{margin-left:auto}
+  .head .actions{display:none}
+  .tabbar{display:flex}
+  body{padding-bottom:64px}
+}
+.tabbar{display:none;position:fixed;bottom:0;left:0;right:0;z-index:10;background:var(--surface);border-top:1px solid var(--border);justify-content:space-around;padding:8px 0 calc(8px + env(safe-area-inset-bottom))}
+.tabbar a{display:grid;justify-items:center;gap:2px;font-size:10.5px;color:var(--muted)}
+.tabbar a.on{color:var(--brand)}
+.tabbar svg{width:20px;height:20px}
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- ======= Sidebar ======= -->
+  <aside class="side">
+    <div class="logo"><div class="mark">PP</div><span class="wordmark">Patel Picks</span><span class="tag">PRO</span></div>
+    <nav class="nav">
+      <h6>Markets</h6>
+      <a class="on" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Today's Slate<span class="count num">52</span></a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Prop Explorer</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 19V5M4 19h16M8 15l4-5 3 3 5-6"/></svg>Game Simulations</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Line Movement<span class="count num">3</span></a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h10v10H7z"/><path d="M3 12h4M17 12h4M12 3v4M12 17v4"/></svg>Parlay Builder</a>
+      <h6>Performance</h6>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"/></svg>Track Record</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M16 15h2"/></svg>Bankroll</a>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>Model Health</a>
+      <h6>Share</h6>
+      <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="16" height="16" rx="3"/><circle cx="9" cy="9" r="1.5"/><path d="M20 15l-5-5-9 10"/></svg>Pick Cards</a>
+    </nav>
+    <div class="side-foot">
+      <div class="status"><span class="dot"></span>All feeds healthy · 2m ago</div>
+      <div>
+        <div class="rg" style="margin-bottom:6px"><span>Odds API credits</span><span class="num">312 / 500</span></div>
+        <div class="meter"><i style="width:62%"></i></div>
+      </div>
+      <div class="rg"><span>Take a break</span><button class="switch" onclick="this.classList.toggle('on')" aria-label="Take a break"></button></div>
+    </div>
+  </aside>
+
+  <main>
+    <!-- ======= Top bar ======= -->
+    <div class="top">
+      <div class="m-logo" style="display:none;align-items:center;gap:8px"><div class="mark">PP</div><span class="wordmark">Patel Picks</span><span class="tag">PRO</span></div>
+      <div class="crumbs">Markets / <b>Today's Slate</b></div>
+      <div class="search"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>Search players, teams, markets<span class="kbd">⌘K</span></div>
+      <button class="icon-btn" id="theme" title="Toggle theme"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12.8A9 9 0 1111.2 3 7 7 0 0021 12.8z"/></svg></button>
+      <button class="icon-btn" title="Alerts"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 8a6 6 0 1112 0c0 7 3 8 3 8H3s3-1 3-8M10 21h4"/></svg></button>
+      <div class="avatar">BP</div>
+    </div>
+
+    <div class="page">
+      <div class="banner">Design mockup with sample numbers. These are not real projections or picks.</div>
+
+      <div class="head">
+        <div>
+          <h1>Today's Slate</h1>
+          <p>Tuesday, December 1 · 52 games across 6 leagues · Model v2026.48 · Updated 7:42 PM ET</p>
+        </div>
+        <div class="actions">
+          <button class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M7 12h10M10 18h4"/></svg>Filters</button>
+          <button class="btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Export</button>
+          <button class="btn primary"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>Log a bet</button>
+        </div>
+      </div>
+
+      <div class="seg" id="seg"></div>
+
+      <!-- ======= KPIs ======= -->
+      <div class="kpis">
+        <div class="card kpi"><span class="l">+EV opportunities</span><span class="v num">14</span><span class="d">EV ≥ 3% · <span class="pos">5 Tier A</span></span><svg class="spark" data-s="6,8,7,11,9,12,10,14"></svg></div>
+        <div class="card kpi"><span class="l">Closing line value · 30d <span class="info">i</span></span><span class="v num pos">+2.14%</span><span class="d">Beat the close on 61% of bets</span><svg class="spark" data-s="0.4,0.9,0.7,1.3,1.6,1.4,1.9,2.1"></svg></div>
+        <div class="card kpi"><span class="l">Units · season</span><span class="v num pos">+18.4u</span><span class="d">ROI <span class="pos num">+3.1%</span> · 593 bets</span><svg class="spark" data-s="0,3,1,6,4,9,12,10,15,18"></svg></div>
+        <div class="card kpi"><span class="l">Record · season</span><span class="v num">312–281–9</span><span class="d">Max drawdown <span class="neg num">−9.2u</span></span><svg class="spark" data-s="50,52,51,53,52,52.5,53,52.6"></svg></div>
+      </div>
+
+      <div class="grid">
+        <!-- ======= Edges table ======= -->
+        <section class="card">
+          <div class="card-h">
+            <h2>Top edges</h2><span class="sub">sorted by expected value</span>
+            <div class="r"><span class="chip on">All markets</span><span class="chip">Props</span><span class="chip">Sides</span><span class="chip">Totals</span></div>
+          </div>
+          <div style="overflow:auto">
+          <table>
+            <thead><tr><th>Bet</th><th class="hide-m">Model</th><th class="hide-m">No-vig</th><th>Best price</th><th>Edge</th><th class="hide-m">EV</th><th class="hide-m">Stake</th><th>Tier</th></tr></thead>
+            <tbody id="rows"></tbody>
+          </table>
+          </div>
+        </section>
+
+        <!-- ======= Detail panel ======= -->
+        <aside class="card detail" id="detail"></aside>
+      </div>
+
+      <!-- ======= Games ======= -->
+      <div class="card-h" style="padding:22px 0 4px;border:0"><h2>Game simulations</h2><span class="sub">10,000 runs each</span><div class="r"><a class="chip" href="#">View all 52</a></div></div>
+      <div class="games" id="games"></div>
+
+      <footer>
+        <span>Analysis only. Patel Picks never places bets. Results are not guaranteed.</span>
+        <span>21+ · Gambling problem? Call 1-800-GAMBLER</span>
+        <span style="margin-left:auto">PA-licensed books only</span>
+      </footer>
+    </div>
+  </main>
+</div>
+
+<nav class="tabbar">
+  <a class="on" href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg>Slate</a>
+  <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Props</a>
+  <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M7 7h10v10H7z"/></svg>Parlays</a>
+  <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M9 11l3 3 8-8"/><path d="M20 12v7a2 2 0 01-2 2H6a2 2 0 01-2-2V5a2 2 0 012-2h9"/></svg>Record</a>
+  <a href="#"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18"/></svg>Bankroll</a>
+</nav>
+
+<script>
+/* Sample data for the mockup only */
+const SPORTS=[["All",52],["NBA",8],["NFL",1],["NHL",9],["NCAAF",4],["NCAAB",11],["MLS",1],["MLB",0],["WNBA",0]];
+const C={NBA:"#c9452f",NFL:"#2a4b8d",NHL:"#3b3f46",NCAAF:"#7a3fb0",NCAAB:"#1f7a6b",MLS:"#a07a1f"};
+const P=[
+ {sp:"NBA",who:"Jalen Brunson",abbr:"NYK",sub:"NYK @ BOS · 7:30 PM",mk:"Points",side:"Over",line:26.5,mean:29.1,sd:6.4,model:.611,nv:.524,odds:-112,bk:"FD",ev:.094,kelly:1.4,tier:"a",
+  books:[["FD",-112],["DK",-118],["MGM",-120],["CZR",-115],["BR",-122]],move:[-108,-110,-110,-115,-112,-118,-120],
+  why:[["Usage up: OG Anunoby ruled out",.42,"+1.6"],["Pace: BOS game projects 99.8 poss.",.25,"+0.9"],["Recent form, regressed 70%",.15,"+0.5"],["Opp. guard defense (DvP rank 22)",.12,"+0.4"],["Back-to-back for NYK",-.1,"−0.3"]]},
+ {sp:"NHL",who:"Rangers @ Devils",abbr:"NJD",sub:"NYR @ NJD · 7:00 PM",mk:"Total goals",side:"Under",line:6.5,mean:5.7,sd:2.2,model:.648,nv:.588,odds:+102,bk:"DK",ev:.081,kelly:1.1,tier:"a",
+  books:[["DK",102],["FD",-105],["MGM",-110],["FAN",-104]],move:[-120,-115,-112,-108,-105,-100,102],
+  why:[["Both starters confirmed, sv% .918+",.38,"−0.4"],["NJD xGF/60 at home down 9%",.22,"−0.2"],["Ref crew: low PP rate",.14,"−0.1"]]},
+ {sp:"NCAAB",who:"Purdue −6.5",abbr:"PUR",sub:"PUR vs MARQ · 9:00 PM",mk:"Spread",side:"Cover",line:-6.5,mean:-9.2,sd:10.5,model:.594,nv:.512,odds:-105,bk:"MGM",ev:.073,kelly:1.0,tier:"a",
+  books:[["MGM",-105],["DK",-110],["FD",-110],["CZR",-112]],move:[-4.5,-5,-5.5,-6,-6.5,-6.5,-6.5],
+  why:[["Adj. efficiency margin +4.1 vs line",.4,"+2.4"],["Home court (+3.1 pts)",.2,"+0.6"],["Marquette 3PT regression",.12,"+0.3"]]},
+ {sp:"NBA",who:"Victor Wembanyama",abbr:"SAS",sub:"SAS vs LAL · 8:30 PM",mk:"Blocks",side:"Over",line:3.5,mean:4.3,sd:1.9,model:.586,nv:.515,odds:-104,bk:"DK",ev:.066,kelly:.9,tier:"b",
+  books:[["DK",-104],["FD",-115],["MGM",-120]],move:[-125,-120,-118,-110,-104,-104,-104],
+  why:[["Opp. rim attempt rate 1st in NBA",.35,"+0.5"],["Minutes projection 34.5",.2,"+0.3"],["Recent form, regressed 70%",.1,"+0.1"]]},
+ {sp:"NCAAF",who:"Indiana team total",abbr:"IND",sub:"Big Ten Championship · Sat",mk:"Team total",side:"Over",line:27.5,mean:30.4,sd:9.8,model:.563,nv:.502,odds:-110,bk:"CZR",ev:.051,kelly:.6,tier:"b",
+  books:[["CZR",-110],["DK",-115],["FD",-118]],move:[26.5,26.5,27,27,27.5,27.5,27.5],
+  why:[["EPA/play offense rank 3",.3,"+1.8"],["Weather: dome, no wind",.1,"+0.3"],["Opp. explosive plays allowed",.12,"+0.6"]]},
+ {sp:"NBA",who:"Tyrese Maxey",abbr:"PHI",sub:"PHI vs MIL · 7:00 PM",mk:"Pts + Reb + Ast",side:"Under",line:38.5,mean:36.2,sd:7.6,model:.572,nv:.521,odds:-108,bk:"FAN",ev:.044,kelly:.5,tier:"b",
+  books:[["FAN",-108],["DK",-112],["FD",-114]],move:[37.5,38,38,38.5,38.5,38.5,38.5],
+  why:[["Joel Embiid returns: usage down",.32,"−1.7"],["MIL perimeter D top 8",.14,"−0.5"]]},
+ {sp:"NHL",who:"Connor McDavid",abbr:"EDM",sub:"EDM @ VAN · 10:00 PM",mk:"Shots on goal",side:"Over",line:3.5,mean:3.9,sd:1.8,model:.531,nv:.49,odds:+105,bk:"BR",ev:.037,kelly:.4,tier:"c",
+  books:[["BR",105],["DK",-102],["FD",-108]],move:[-110,-110,-105,-105,-102,105,105],
+  why:[["Shot share on PP1 up",.2,"+0.2"],["VAN shots allowed/60 rank 25",.12,"+0.1"]]},
+ {sp:"MLS",who:"Over 2.5 goals",abbr:"MLS",sub:"MLS Cup Final · Sat",mk:"Total goals",side:"Over",line:2.5,mean:2.9,sd:1.6,model:.552,nv:.517,odds:-102,bk:"DK",ev:.033,kelly:.3,tier:"c",
+  books:[["DK",-102],["FD",-110],["MGM",-105]],move:[-115,-112,-110,-108,-105,-102,-102],
+  why:[["Combined xG/90 3.1",.25,"+0.3"],["Final-match under lean",-.12,"−0.1"]]}
+];
+const GAMES=[
+ {sp:"NBA",t:"7:30 PM · TNT",a:["NYK","Knicks",.46,"+3.5"],h:["BOS","Celtics",.54,"−3.5"],tot:"226.5",proj:"229.8",cov:"NYK +3.5 · 53%"},
+ {sp:"NHL",t:"7:00 PM · MSG",a:["NYR","Rangers",.44,"+1.5"],h:["NJD","Devils",.56,"−1.5"],tot:"6.5",proj:"5.7",cov:"Under 6.5 · 65%"},
+ {sp:"NCAAB",t:"9:00 PM · FS1",a:["MARQ","Marquette",.24,"+6.5"],h:["PUR","Purdue",.76,"−6.5"],tot:"148.5",proj:"146.1",cov:"PUR −6.5 · 59%"}
+];
+const fmtO=o=>o>0?"+"+o:"−"+Math.abs(o);
+const pct=x=>(x*100).toFixed(1)+"%";
+let sport="All",sel=0;
+
+function seg(){document.getElementById("seg").innerHTML=SPORTS.map(([s,n])=>`<button class="${s===sport?"on":""}" data-s="${s}">${s}<span class="num">${n}</span></button>`).join("");
+ document.querySelectorAll("#seg button").forEach(b=>b.onclick=()=>{sport=b.dataset.s;const f=list();sel=f.length?P.indexOf(f[0]):-1;render()})}
+const list=()=>P.filter(p=>sport==="All"||p.sp===sport);
+
+function rows(){const f=list();
+ document.getElementById("rows").innerHTML=f.length?f.map(p=>{const i=P.indexOf(p),edge=p.model-p.nv;return `<tr class="${i===sel?"sel":""}" data-i="${i}">
+  <td><div class="bet"><div class="logo-s" style="background:${C[p.sp]}">${p.abbr}</div><div><b>${p.who}</b><small>${p.mk==="Spread"?"Spread":p.side+" "+p.line+" "+p.mk} · ${p.sub}</small></div></div></td>
+  <td class="num hide-m">${pct(p.model)}</td><td class="num hide-m mut">${pct(p.nv)}</td>
+  <td><span class="book"><span class="bk">${p.bk}</span><span class="num">${fmtO(p.odds)}</span></span></td>
+  <td><span class="edgebar"><i style="width:${edge*260}px"></i><span class="num pos">+${(edge*100).toFixed(1)}</span></span></td>
+  <td class="num hide-m pos">+${(p.ev*100).toFixed(1)}%</td><td class="num hide-m">${p.kelly.toFixed(1)}u</td>
+  <td><span class="tier ${p.tier}">${p.tier.toUpperCase()}</span></td></tr>`}).join(""):`<tr><td colspan="8" class="mut" style="padding:28px 16px">No edges above the 3% EV threshold for ${sport} today.</td></tr>`;
+ document.querySelectorAll("#rows tr[data-i]").forEach(r=>r.onclick=()=>{sel=+r.dataset.i;render()})}
+
+function hist(p){ // simple normal-shaped distribution around the projection
+ const lo=Math.floor(p.mean-3*p.sd),hi=Math.ceil(p.mean+3*p.sd),W=348,H=110,n=Math.min(hi-lo+1,36),step=(hi-lo)/n,bw=W/n;
+ const ln=Math.abs(p.line);let bars="",mx=0,vals=[];
+ for(let k=0;k<n;k++){const x=lo+(k+.5)*step,v=Math.exp(-((x-Math.abs(p.mean))**2)/(2*p.sd*p.sd));vals.push([x,v]);mx=Math.max(mx,v)}
+ const over=p.side==="Over"||p.side==="Cover";
+ vals.forEach(([x,v],k)=>{const h=v/mx*(H-18),hit=over?x>ln:x<ln;bars+=`<rect x="${k*bw+1}" y="${H-h}" width="${bw-2}" height="${h}" rx="1.5" fill="${hit?"var(--pos)":"var(--border-2)"}" opacity="${hit?.85:1}"/>`});
+ const lx=(ln-lo)/(hi-lo)*W;
+ return `<svg viewBox="0 0 ${W} ${H+18}" width="100%">${bars}<line x1="${lx}" x2="${lx}" y1="0" y2="${H}" stroke="var(--text)" stroke-dasharray="3 3"/><text x="${lx+4}" y="10" font-size="10" fill="var(--text-2)" font-family="JetBrains Mono">Line ${ln}</text><text x="0" y="${H+14}" font-size="10" fill="var(--muted)" font-family="JetBrains Mono">${lo}</text><text x="${W}" y="${H+14}" font-size="10" fill="var(--muted)" text-anchor="end" font-family="JetBrains Mono">${hi}</text></svg>`}
+
+function moveChart(p){const v=p.move,W=348,H=64,mn=Math.min(...v),mx=Math.max(...v),r=mx-mn||1;
+ const pts=v.map((y,i)=>`${i/(v.length-1)*W},${H-6-(y-mn)/r*(H-12)}`).join(" ");
+ return `<svg viewBox="0 0 ${W} ${H}" width="100%"><polyline points="${pts}" fill="none" stroke="var(--brand)" stroke-width="2" stroke-linejoin="round"/>${v.map((y,i)=>i===v.length-1?`<circle cx="${W}" cy="${H-6-(y-mn)/r*(H-12)}" r="3.5" fill="var(--brand)"/>`:"").join("")}</svg>
+ <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--muted)" class="num"><span>Open ${p.move[0]>20||p.move[0]<-20?fmtO(p.move[0]):p.move[0]}</span><span>Now ${p.move.at(-1)>20||p.move.at(-1)<-20?fmtO(p.move.at(-1)):p.move.at(-1)}</span></div>`}
+
+function detail(){const el=document.getElementById("detail");if(sel<0){el.innerHTML=`<div class="d-top mut">Pick a row to see the full breakdown.</div>`;return}
+ const p=P[sel],best=Math.max(...p.books.map(b=>b[1]));
+ el.innerHTML=`<div class="d-top"><div class="who"><div class="logo-s" style="background:${C[p.sp]};width:36px;height:36px">${p.abbr}</div><div><b>${p.who}</b><small>${p.sub}</small></div><span class="tier ${p.tier}" style="margin-left:auto">Tier ${p.tier.toUpperCase()}</span></div>
+  <div class="pickline"><span class="side">${p.side} ${p.mk==="Spread"?p.line:p.line+" "+p.mk}</span><span class="num mut">${fmtO(p.odds)} · ${p.bk}</span></div></div>
+  <div class="stats">
+   <div><span class="l">Model</span><span class="v num">${pct(p.model)}</span></div>
+   <div><span class="l">Market no-vig</span><span class="v num">${pct(p.nv)}</span></div>
+   <div><span class="l">Edge</span><span class="v num pos">+${((p.model-p.nv)*100).toFixed(1)}</span></div>
+   <div><span class="l">Projection</span><span class="v num">${p.mean}</span></div>
+   <div><span class="l">Expected value</span><span class="v num pos">+${(p.ev*100).toFixed(1)}%</span></div>
+   <div><span class="l">¼ Kelly stake</span><span class="v num">${p.kelly.toFixed(1)}u</span></div></div>
+  <div class="sect"><h3>Simulated distribution<span>10,000 runs</span></h3>${hist(p)}</div>
+  <div class="sect"><h3>Why this pick<span>impact on projection</span></h3>${p.why.map(([t,w,d])=>`<div class="factor"><span>${t}</span><span class="bar"><i style="${w>=0?`left:50%;width:${w*100}%;background:var(--pos)`:`right:50%;width:${-w*100}%;background:var(--neg)`}"></i></span><span class="num ${w>=0?"pos":"neg"}">${d}</span></div>`).join("")}</div>
+  <div class="sect"><h3>Line movement<span>open → now</span></h3>${moveChart(p)}</div>
+  <div class="sect"><h3>Prices at PA books</h3><div class="books">${p.books.map(([b,o])=>`<div class="${o===best?"best":""}"><span class="bk">${b}</span>${o===best?'<span class="pos" style="font-size:11px;font-weight:600">Best price</span>':""}<span class="num">${fmtO(o)}</span></div>`).join("")}</div></div>
+  <div class="d-actions"><button class="btn">Pick card</button><button class="btn primary">Add to tracker</button></div>`}
+
+function games(){document.getElementById("games").innerHTML=GAMES.map(g=>`<div class="card game"><div class="t"><span class="bk">${g.sp}</span>${g.t}</div>
+ ${[g.a,g.h].map(t=>`<div class="team"><div class="logo-s" style="background:${C[g.sp]}">${t[0]}</div><b>${t[1]}</b><span class="num">${t[3]}</span><span class="num" style="color:var(--text);font-weight:600">${Math.round(t[2]*100)}%</span></div>`).join("")}
+ <div class="winbar"><i style="flex:${g.a[2]};background:var(--border-2)"></i><i style="flex:${g.h[2]};background:var(--brand)"></i></div>
+ <div class="foot"><span>Total <b class="num">${g.tot}</b> · proj <b class="num">${g.proj}</b></span><span style="margin-left:auto" class="pos">${g.cov}</span></div></div>`).join("")}
+
+function sparks(){document.querySelectorAll("svg.spark").forEach(s=>{const v=s.dataset.s.split(",").map(Number),mn=Math.min(...v),mx=Math.max(...v),W=88,H=34;
+ const pts=v.map((y,i)=>[i/(v.length-1)*W,H-3-(y-mn)/(mx-mn||1)*(H-6)]);
+ s.setAttribute("viewBox",`0 0 ${W} ${H}`);
+ s.innerHTML=`<path d="M${pts.map(p=>p.join(",")).join("L")}L${W},${H}L0,${H}Z" fill="var(--brand-soft)"/><polyline points="${pts.map(p=>p.join(",")).join(" ")}" fill="none" stroke="var(--brand)" stroke-width="1.6"/>`})}
+
+function render(){seg();rows();detail()}
+document.getElementById("theme").onclick=()=>{const r=document.documentElement;r.dataset.theme=r.dataset.theme==="dark"?"light":"dark"};
+render();games();sparks();
+</script>
+</body>
+</html>

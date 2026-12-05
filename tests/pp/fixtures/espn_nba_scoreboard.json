@@ -1,0 +1,231 @@
+{
+ "events": [
+  {
+   "id": "401910068",
+   "date": "2026-12-02T00:00Z",
+   "name": "Indiana Pacers at Cleveland Cavaliers",
+   "shortName": "IND @ CLE",
+   "season": {
+    "year": 2027,
+    "type": 2,
+    "slug": "regular-season"
+   },
+   "competitions": [
+    {
+     "id": "401910068",
+     "date": "2026-12-02T00:00Z",
+     "attendance": 0,
+     "type": {
+      "id": "1",
+      "abbreviation": "STD"
+     },
+     "timeValid": true,
+     "neutralSite": false,
+     "conferenceCompetition": false,
+     "playByPlayAvailable": false,
+     "recent": true,
+     "venue": {
+      "id": "3417",
+      "fullName": "Rocket Arena",
+      "address": {
+       "city": "Cleveland",
+       "state": "OH"
+      },
+      "indoor": true
+     },
+     "competitors": [
+      {
+       "id": "5",
+       "type": "team",
+       "order": 0,
+       "homeAway": "home",
+       "team": {
+        "id": "5",
+        "location": "Cleveland",
+        "name": "Cavaliers",
+        "abbreviation": "CLE",
+        "displayName": "Cleveland Cavaliers",
+        "shortDisplayName": "Cavaliers",
+        "color": "860038",
+        "alternateColor": "bc945c",
+        "isActive": true,
+        "venue": {
+         "id": "3417"
+        },
+        "logoDark": "https://a.espncdn.com/i/teamlogos/nba/500-dark/scoreboard/cle.png"
+       },
+       "score": "0"
+      },
+      {
+       "id": "11",
+       "type": "team",
+       "order": 1,
+       "homeAway": "away",
+       "team": {
+        "id": "11",
+        "location": "Indiana",
+        "name": "Pacers",
+        "abbreviation": "IND",
+        "displayName": "Indiana Pacers",
+        "shortDisplayName": "Pacers",
+        "color": "0c2340",
+        "alternateColor": "ffd520",
+        "isActive": true,
+        "venue": {
+         "id": "2183"
+        },
+        "logoDark": "https://a.espncdn.com/i/teamlogos/nba/500-dark/scoreboard/ind.png"
+       },
+       "score": "0"
+      }
+     ],
+     "status": {
+      "clock": 0.0,
+      "displayClock": "0.0",
+      "period": 0,
+      "type": {
+       "id": "1",
+       "name": "STATUS_SCHEDULED",
+       "state": "pre",
+       "completed": false,
+       "description": "Scheduled",
+       "detail": "Tue, December 1st at 7:00 PM EST",
+       "shortDetail": "12/1 - 7:00 PM EST"
+      }
+     },
+     "format": {
+      "regulation": {
+       "periods": 4
+      }
+     },
+     "startDate": "2026-12-02T00:00Z",
+     "broadcast": "",
+     "odds": [
+      {
+       "provider": {
+        "id": "100",
+        "name": "DraftKings",
+        "priority": 1,
+        "displayName": "DraftKings"
+       },
+       "details": "CLE -3.5",
+       "overUnder": 238.5,
+       "spread": -3.5,
+       "awayTeamOdds": {
+        "favorite": false,
+        "underdog": true,
+        "team": {
+         "id": "11",
+         "abbreviation": "IND",
+         "name": "Pacers",
+         "displayName": "Indiana Pacers"
+        },
+        "favoriteAtOpen": false
+       },
+       "homeTeamOdds": {
+        "favorite": true,
+        "underdog": false,
+        "team": {
+         "id": "5",
+         "abbreviation": "CLE",
+         "name": "Cavaliers",
+         "displayName": "Cleveland Cavaliers"
+        },
+        "favoriteAtOpen": true
+       },
+       "moneyline": {
+        "displayName": "Moneyline",
+        "shortDisplayName": "ML",
+        "home": {
+         "close": {
+          "odds": "-161"
+         },
+         "open": {
+          "odds": "-158"
+         }
+        },
+        "away": {
+         "close": {
+          "odds": "+136"
+         },
+         "open": {
+          "odds": "+133"
+         }
+        }
+       },
+       "pointSpread": {
+        "displayName": "Spread",
+        "shortDisplayName": "Spread",
+        "home": {
+         "close": {
+          "line": "-3.5",
+          "odds": "-109"
+         },
+         "open": {
+          "line": "-5.5",
+          "odds": "-110"
+         }
+        },
+        "away": {
+         "close": {
+          "line": "+3.5",
+          "odds": "-111"
+         },
+         "open": {
+          "line": "+5.5",
+          "odds": "-110"
+         }
+        }
+       },
+       "total": {
+        "displayName": "Total",
+        "shortDisplayName": "Total",
+        "over": {
+         "close": {
+          "line": "o238.5",
+          "odds": "-113"
+         },
+         "open": {
+          "line": "o237.5",
+          "odds": "-113"
+         }
+        },
+        "under": {
+         "close": {
+          "line": "u238.5",
+          "odds": "-107"
+         },
+         "open": {
+          "line": "u237.5",
+          "odds": "-107"
+         }
+        }
+       },
+       "header": {
+        "text": "Game Odds"
+       },
+       "footer": {
+        "disclaimer": "GAMBLING PROBLEM? CALL 1-800-GAMBLER or 1-800-MY-RESET, (800) 327-5050 or visit gamblinghelplinema.org (MA). Call 877-8-HOPENY/text HOPENY (467369) (NY). Call 888-789-7777/visit ccpg.org (CT), or visit www.mdgamblinghelp.org (MD), 1-800-981-0023 (PR). 21+ and present in most states. (18+ DC/KY/NH/PR/WY). Void in ONT. Eligibility restrictions apply. Terms: draftkings.com/sportsbook. On behalf of Boot Hill Casino (KS). Pass-thru of per wager tax may apply in IL."
+       }
+      }
+     ],
+     "highlights": []
+    }
+   ],
+   "status": {
+    "clock": 0.0,
+    "displayClock": "0.0",
+    "period": 0,
+    "type": {
+     "id": "1",
+     "name": "STATUS_SCHEDULED",
+     "state": "pre",
+     "completed": false,
+     "description": "Scheduled",
+     "detail": "Tue, December 1st at 7:00 PM EST",
+     "shortDetail": "12/1 - 7:00 PM EST"
+    }
+   }
+  }
+ ]
+}

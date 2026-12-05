@@ -19,7 +19,7 @@ jobs:
 
       - uses: actions/setup-python@v5
         with:
-          python-version: "3.11"   # same as the board update
+          python-version: "3.12"   # same as the board update
           cache: pip
 
       - run: pip install -r requirements.txt
@@ -51,3 +51,46 @@ jobs:
 
       - name: Parlays web app math
         run: node tests/test_parlay_engine.mjs
+
+  # Patel Picks Pro (pp/): lint, strict types, tests. Odds math must stay at 100% coverage.
+  pro:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - name: Lint and format
+        run: |
+          ruff check pp tests/pp
+          ruff format --check pp tests/pp
+      - name: Type check (strict)
+        run: mypy pp
+      - name: Odds math at 100% coverage
+        run: pytest tests/pp/test_odds.py tests/pp/test_devig.py tests/pp/test_ev_kelly.py --cov=pp.core --cov-fail-under=100
+      - name: All tests
+        run: pytest --cov=pp --cov-fail-under=95 --cov-report=term-missing
+
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Unit tests (odds, Kelly, bet tracker)
+        run: npm test
+      - name: Type check and build
+        run: npm run build

@@ -1,5 +1,82 @@
 # Patel Picks
 
+> **Patel Picks Pro** is a free, all-sports rebuild: one shared framework (ingest → features → simulate →
+> price → compare to market) with a plug-in per league, a professional React dashboard (`app/`), and
+> walk-forward backtests that every market must pass before it can post picks. See [PLAN.md](PLAN.md) for
+> the plan and [CHANGELOG.md](CHANGELOG.md) for progress.
+>
+> **Today the site shows the v1 model's projections and picks** (labelled "Patel Picks v1") inside the new
+> dashboard, plus market-only numbers for leagues v1 does not cover. The original board is still served
+> at `/classic/`. The v1 best-bet record is currently losing money; the site shows that on the Slate,
+> Track Record and Model Health pages.
+
+## Patel Picks Pro: setup
+
+Everything is free: no paid APIs, hosting or credit card.
+
+```bash
+# Python 3.12+
+python3.12 -m venv .venv
+.venv/bin/pip install -e ".[dev]"
+cp .env.example .env                       # optional locally: add your free ODDS_API_KEY / CFBD_API_KEY
+
+.venv/bin/python -m pp ingest              # today's schedules, scores and free ESPN odds, all 8 leagues
+.venv/bin/python -m pp ingest --league nba --date 2026-12-01 --days 3
+.venv/bin/python -m pp status              # what's in data/pp.duckdb, recent runs, Odds API credits left
+```
+
+Website (`app/`, Vite + React + TypeScript + Tailwind):
+
+```bash
+.venv/bin/python -m pp publish --legacy web   # writes app/public/data/*.json from web/slate.json + the DB
+cd app && npm install && npm run dev           # http://localhost:5173
+npm test && npm run build                      # unit tests, type check, production build in app/dist
+bash scripts/assemble.sh                       # adds the classic board (/classic/) and the /parlay/ redirect
+```
+
+Pages: Today's Slate, Prop Explorer, Player, Game Simulations, Game, Line Movement, Parlay Builder,
+Track Record, Bankroll (your own bet log with CLV, CSV import/export, variance simulator, stored only in
+your browser), Model Health, Pick Cards (1080×1080 and 1080×1920 PNGs) and Settings (odds format,
+EV threshold, Kelly fraction and cap, loss limits, take a break). Dark and light mode; installable on a phone.
+
+Checks (the same ones CI runs on every pull request):
+
+```bash
+.venv/bin/ruff check pp tests/pp && .venv/bin/ruff format --check pp tests/pp
+.venv/bin/mypy pp
+.venv/bin/pytest --cov=pp
+```
+
+**Adding a key** (one command; checks the key works, saves it as a GitHub secret and in your local `.env`):
+
+```bash
+bash scripts/add-key.sh          # The Odds API
+bash scripts/add-key.sh cfbd     # CollegeFootballData
+```
+
+**Keys** go in GitHub → Settings → Secrets and variables → Actions, never in the repo:
+`ODDS_API_KEY` (https://the-odds-api.com, 500 free credits a month) and `CFBD_API_KEY`
+(https://collegefootballdata.com/key). The credit manager (`pp/data/budget.py`) spreads Odds API credits
+evenly over the month, keeps a 10% reserve, and refuses any call that would go over.
+
+**Layout so far:**
+
+| Path | What it does |
+|---|---|
+| `pp/core/` | Odds math: conversions, vig removal (multiplicative, additive, power, Shin), EV, CLV, Kelly. 100% test coverage. |
+| `pp/data/http.py` | Shared HTTP client: disk cache, per-host rate limits, retries, stale fallback, secret redaction |
+| `pp/data/budget.py` | Odds API credit manager |
+| `pp/data/store.py` | DuckDB schema and migrations, upserts, append-only odds snapshots, pipeline-run log |
+| `pp/sources/` | `espn.py` (all leagues, free odds), `odds_api.py` (budgeted multi-book odds) |
+| `pp/sports/base.py` | The interface every league module implements |
+| `pp/publish/site.py` | Builds the website's JSON files (slate, props, record, model health, line history, Kalshi) |
+| `app/` | The website and phone app |
+| `.github/workflows/update.yml` | Every 30 min: v1 model run, Pro ingest, publish, build the site, deploy to GitHub Pages |
+
+---
+
+## Current board
+
 A betting model for the NFL, NBA, NHL and MLB. For every player in upcoming games it projects
 each stat, gives the chance of going over or under each sportsbook line, and ranks bets two ways:
 the best value (expected value at the posted price) and the most likely to hit.
@@ -21,8 +98,9 @@ Change the cadence with `--every`, `--project-every` and `--books-every`.
 
 The site is published with GitHub Pages and rebuilt by GitHub Actions
 (`.github/workflows/update.yml`) about every 30 minutes: it downloads new scores, grades the
-pick record, re-projects every upcoming game and redeploys `web/`. The database is kept in the
-Actions cache, with a daily backup on the `db` release. To use real sportsbook prices there,
+pick record, re-projects every upcoming game, saves free odds snapshots for all leagues, builds the
+new site (`app/dist`, with this board at `/classic/`) and deploys it. Both databases are kept in the
+Actions cache, with daily backups on the `db` and `pp-db` releases. To use real sportsbook prices there,
 add `ODDS_API_KEY` under Settings → Secrets and variables → Actions. Run an update by hand from
 the Actions tab (Update board → Run workflow).
 

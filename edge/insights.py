@@ -285,6 +285,9 @@ def price_at_books(legs: list[dict], prices: dict[tuple, dict[str, float]] | Non
     return out
 
 
+PARLAY_MAX_LEG_EV = 0.06  # same cap as single bets: bigger edges lost live, and parlays multiply the error
+
+
 def parlays(picks: list[dict], likely: list[dict], prices: dict | None = None) -> list[dict]:
     """Suggested parlays. Legs come from different games so they're close to independent;
     the joint chance is the product of each leg's calibrated chance. Books price same-game
@@ -301,13 +304,16 @@ def parlays(picks: list[dict], likely: list[dict], prices: dict | None = None) -
             if len({c["game_id"] for c in combo}) < n or len({c["player_id"] for c in combo}) < n:
                 continue
             quotes = price_at_books(list(combo), prices)
-            if all_pos:  # value parlays: every leg has to stay +EV at the book the ticket is placed at
-                quotes = [q for q in quotes if all(c["p"] * decimal(px) > 1 for c, (_, px) in zip(combo, q["legs"]))]
+            lo = 1.0 if all_pos else 0.99  # value: every leg +EV at the ticket's book; safest: not a losing bet
+            quotes = [q for q in quotes
+                      if all(lo < c["p"] * decimal(px) <= 1 + PARLAY_MAX_LEG_EV for c, (_, px) in zip(combo, q["legs"]))]
             if not quotes:  # no single book offers every leg
                 continue
             p = math.prod(c["p"] for c in combo)
             dec = quotes[0]["decimal"]
             ev = p * dec - 1
+            if ev <= 0:  # never post a ticket the model itself expects to lose
+                continue
             score = key(p, ev)
             if best is None or score > best[0]:
                 best = (score, combo, p, quotes, ev)
@@ -325,12 +331,13 @@ def parlays(picks: list[dict], likely: list[dict], prices: dict | None = None) -
                         "compare": [{"book": q["book"], "price": q["price"], "decimal": round(q["decimal"], 2)}
                                     for q in quotes[:6]]})
 
-    value = [x for x in picks if x["ev"] > 0]
-    safe = sorted([x for x in likely if x.get("ev") is not None and x["ev"] > -0.01 and x["price"] is not None],
-                  key=lambda x: -x["p"])
+    value = sorted([x for x in picks if x.get("ev") is not None and 0 < x["ev"] <= PARLAY_MAX_LEG_EV],
+                   key=lambda x: -x["ev"])
+    safe = sorted([x for x in likely if x.get("ev") is not None and -0.01 < x["ev"] <= PARLAY_MAX_LEG_EV
+                   and x["price"] is not None], key=lambda x: -x["p"])
     build("Safest 2-leg", "The two highest-probability legs from different games that aren't losing bets at their price.",
           safe, 2, lambda p, ev: p)
-    build("Value 2-leg", "Two of the strongest proven-value picks.", value, 2, lambda p, ev: ev, True)
-    build("Value 3-leg", "Three proven-value picks from different games.", value, 3, lambda p, ev: ev, True)
+    build("Value 2-leg", "Two of the strongest value plays (0-6% EV each).", value, 2, lambda p, ev: ev, True)
+    build("Value 3-leg", "Three value plays from different games.", value, 3, lambda p, ev: ev, True)
     build("Longshot 4-leg", "Bigger payout, lower hit rate. Every leg is +EV on its own.", value, 4, lambda p, ev: ev, True)
     return out
