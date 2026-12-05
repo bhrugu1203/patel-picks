@@ -6,6 +6,7 @@ import { kellyUnits } from '../lib/odds'
 import { useSettings } from '../lib/settings'
 import type { Pick } from '../lib/types'
 import { Distribution, LogBars } from './charts'
+import { legFromPick, SlipToggle } from './edge'
 import { ICheckSm, IX } from './icons'
 import { Book, Grade, PlayerLink, Stat, TeamBadge } from './ui'
 
@@ -97,6 +98,7 @@ export function PickDetail({ pick, onClose }: { pick: Pick | null; onClose?: () 
         </div>
       </div>
       <div className="flex gap-2 p-4">
+        <SlipToggle leg={legFromPick(pick)} />
         <button className="btn flex-1" onClick={() => nav(`/cards?pick=${encodeURIComponent(pick.id)}`)}>Pick card</button>
         <button className="btn btn-primary flex-1" disabled={pick.price == null}
           onClick={() => {

@@ -2,11 +2,12 @@ import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, NavLink, useLocation, useNavigate } from 'react-router'
 import { lossSince, useBets } from '../lib/bets'
 import { useData } from '../lib/data'
-import { ago, LEAGUE_NAME, todayET } from '../lib/format'
+import { ago, LEAGUE_NAME, timeET, todayET } from '../lib/format'
 import { onBreak, setSettings, useSettings } from '../lib/settings'
 import {
   IChart, ICheck, IGrid, IImage, ILayers, IMoon, IPulse, ISearch, ISettings, IShield, ISun, IUser, IWallet,
 } from './icons'
+import { SlipDock } from './edge'
 import { cx } from './ui'
 
 const NAV = [
@@ -33,9 +34,9 @@ const TITLES: Record<string, string> = Object.fromEntries(NAV.flatMap((g) => g.i
 function Logo({ compact }: { compact?: boolean }) {
   return (
     <Link to="/" className="flex items-center gap-2.5">
-      <span className="grid h-7 w-7 place-items-center rounded-[7px] bg-[linear-gradient(135deg,var(--brand),#8a6bff)] text-[12px] font-bold tracking-[-0.02em] text-white">PP</span>
-      <span className="text-[14.5px] font-semibold tracking-[-0.02em]">Patel Picks</span>
-      {!compact && <span className="rounded bg-brand-soft px-1.5 py-0.5 text-[9.5px] font-bold tracking-[0.08em] text-brand">PRO</span>}
+      <span className="relative grid h-7 w-7 place-items-center rounded-[7px] border border-pos/40 bg-pos-soft font-mono text-[11px] font-bold tracking-[-0.04em] text-pos shadow-[0_0_18px_-6px_var(--pos)]">PP</span>
+      <span className="display text-[15px] font-semibold tracking-[-0.03em]">Patel Picks</span>
+      {!compact && <span className="num rounded border border-brand/30 px-1.5 py-px text-[9px] font-bold tracking-[0.14em] text-brand">PRO</span>}
     </Link>
   )
 }
@@ -48,7 +49,7 @@ function Status() {
   return (
     <div className="grid gap-2.5 border-t border-line p-3">
       <div className="flex items-center gap-2 text-[12px] text-muted">
-        <span className={cx('h-[7px] w-[7px] rounded-full', fresh ? 'bg-pos shadow-[0_0_0_3px_var(--pos-soft)]' : 'bg-warn shadow-[0_0_0_3px_var(--warn-soft)]')} />
+        <span className={cx('live-dot', !fresh && 'stale')} />
         {m ? `Updated ${ago(m.generated)}` : meta.error ? 'Data unavailable' : 'Loading…'}
       </div>
       <div className="text-[11.5px] leading-snug text-muted">
@@ -64,16 +65,16 @@ function Status() {
 
 function Sidebar() {
   return (
-    <aside className="sticky top-0 flex h-screen w-[232px] flex-none flex-col border-r border-line bg-surface max-lg:hidden">
+    <aside className="sticky top-0 flex h-screen w-[232px] flex-none flex-col border-r border-line bg-[color-mix(in_srgb,var(--surface)_80%,transparent)] backdrop-blur-md max-lg:hidden">
       <div className="px-[18px] pb-3.5 pt-[18px]"><Logo /></div>
       <nav className="flex-1 overflow-y-auto px-2.5 py-1.5">
         {NAV.map((g) => (
           <div key={g.group}>
-            <h6 className="mx-2 mb-1.5 mt-4 text-[10.5px] font-semibold uppercase tracking-[0.08em] text-muted">{g.group}</h6>
+            <h6 className="num mx-2 mb-1.5 mt-4 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-muted">{g.group}</h6>
             {g.items.map(({ to, label, icon: Icon, end }) => (
               <NavLink key={to} to={to} end={end}
                 className={({ isActive }) => cx('group flex items-center gap-2.5 rounded-md px-2.5 py-[7px] font-medium transition-colors',
-                  isActive ? 'bg-surface-3 text-ink [&_svg]:text-brand' : 'text-ink-2 hover:bg-surface-3 hover:text-ink')}>
+                  isActive ? 'bg-surface-3 text-ink shadow-[inset_2px_0_0_var(--brand)] [&_svg]:text-brand' : 'text-ink-2 hover:bg-surface-3 hover:text-ink')}>
                 <Icon className="flex-none text-muted" />
                 {label}
               </NavLink>
@@ -151,15 +152,61 @@ function Topbar() {
   const base = '/' + (loc.pathname.split('/')[1] ?? '')
   const title = TITLES[base === '/' ? '/' : base] ?? (base === '/player' ? 'Player' : base === '/game' ? 'Game' : '')
   return (
-    <div className="sticky top-0 z-20 flex items-center gap-3.5 border-b border-line bg-[color-mix(in_srgb,var(--bg)_85%,transparent)] px-7 py-3 backdrop-blur-md max-md:px-4">
+    <div className="sticky top-0 z-20 border-b border-line bg-[color-mix(in_srgb,var(--bg)_80%,transparent)] backdrop-blur-md">
+    <div className="flex items-center gap-3.5 px-7 py-2.5 max-md:px-4">
       <div className="lg:hidden"><Logo compact /></div>
-      <div className="text-[12.5px] text-muted max-lg:hidden">Patel Picks / <b className="font-semibold text-ink">{title}</b></div>
+      <div className="num text-[11px] uppercase tracking-[0.1em] text-muted max-lg:hidden">PP / <b className="font-semibold text-ink">{title}</b></div>
       <Search />
       <button className="btn h-8 w-8 p-0 max-md:ml-auto" title="Toggle theme" aria-label="Toggle theme"
         onClick={() => setSettings({ theme: s.theme === 'dark' ? 'light' : 'dark' })}>
         {s.theme === 'dark' ? <IMoon /> : <ISun />}
       </button>
       <Link to="/settings" className="btn h-8 w-8 p-0" title="Settings" aria-label="Settings"><ISettings /></Link>
+    </div>
+    <Telemetry />
+    </div>
+  )
+}
+
+/** Telemetry strip: sport filters with live edge counts and the model's status. */
+function Telemetry() {
+  const s = useSettings()
+  const slate = useData('slate')
+  const meta = useData('meta')
+  const today = todayET()
+  const counts = useMemo(() => {
+    const c: Record<string, number> = {}
+    for (const p of slate.data?.picks ?? []) {
+      if ((p.ev ?? 0) < s.evMin || p.grade === '?' || (p.day ?? '') < today) continue
+      c[p.league] = (c[p.league] ?? 0) + 1
+    }
+    return c
+  }, [slate.data, s.evMin, today])
+  const leagues = (meta.data?.leagues ?? []).filter((l) => l.modeled || l.games > 0)
+  const total = Object.values(counts).reduce((a, b) => a + b, 0)
+  const m = meta.data
+  const fresh = m ? Date.now() - new Date(m.generated).getTime() < 3 * 3600 * 1000 : false
+  const pill = (key: string, label: string, n: number | undefined) => {
+    const on = s.league === key
+    return (
+      <button key={key} onClick={() => setSettings({ league: key })} aria-pressed={on}
+        className={cx('num flex flex-none items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold tracking-[0.06em] transition-all',
+          on ? 'border-brand/50 bg-brand-soft text-brand shadow-[0_0_14px_-4px_var(--brand)]' : 'border-transparent text-ink-2 hover:border-line hover:text-ink')}>
+        <span className={cx('h-1.5 w-1.5 rounded-full', on ? 'bg-brand shadow-[0_0_6px_var(--brand)]' : n ? 'bg-pos/70' : 'bg-line-2')} />
+        {label}
+        <span className={cx('tabular-nums', n ? 'text-pos' : 'text-muted')}>{n ?? 0}</span>
+      </button>
+    )
+  }
+  return (
+    <div className="flex items-center gap-1 overflow-x-auto border-b border-line px-7 py-1.5 [scrollbar-width:none] max-md:px-3">
+      {pill('all', 'ALL', total)}
+      {leagues.map((l) => pill(l.key, l.name.toUpperCase(), counts[l.key]))}
+      <div className="num ml-auto flex flex-none items-center gap-3 pl-4 text-[10.5px] tracking-[0.06em] text-muted max-md:hidden">
+        <span className="flex items-center gap-1.5"><span className={cx('live-dot', !fresh && 'stale')} />{fresh ? 'MODEL LIVE' : 'BOARD STALE'}</span>
+        <span>EDGES <b className="text-pos">{total}</b></span>
+        {m && <span>SYNC {timeET(m.generated)} ET</span>}
+      </div>
     </div>
   )
 }
@@ -173,7 +220,7 @@ function TabBar() {
     { to: '/bankroll', label: 'Bankroll', icon: IWallet },
   ]
   return (
-    <nav className="fixed inset-x-0 bottom-0 z-30 flex justify-around border-t border-line bg-surface pb-[calc(8px+env(safe-area-inset-bottom))] pt-2 lg:hidden">
+    <nav className="glass fixed inset-x-0 bottom-0 z-30 flex justify-around rounded-none border-x-0 border-b-0 pb-[calc(8px+env(safe-area-inset-bottom))] pt-2 lg:hidden">
       {items.map(({ to, label, icon: Icon, end }) => (
         <NavLink key={to} to={to} end={end}
           className={({ isActive }) => cx('grid justify-items-center gap-0.5 px-2 text-[10.5px]', isActive ? 'text-brand' : 'text-muted')}>
@@ -237,6 +284,7 @@ export function Shell({ children }: { children: ReactNode }) {
         </div>
       </main>
       <TabBar />
+      <SlipDock />
     </div>
   )
 }
