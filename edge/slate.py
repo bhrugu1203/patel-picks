@@ -48,6 +48,16 @@ STYLE_TAGS = {
 }
 
 
+def order_value(value: list[dict]) -> list[dict]:
+    """Positive-EV plays, believable edges (at most MAX_EV) first, each group by EV.
+
+    The board keeps only the top of this list, so sorting purely by EV let the over-cap edges
+    (the ones that lost live) crowd every believable play out of the published board.
+    """
+    value = [v for v in value if v["ev"] is not None and v["ev"] > 0]
+    return sorted(value, key=lambda v: (v["ev"] > MAX_EV, -v["ev"]))
+
+
 def _calibration() -> dict:
     f = ROOT / "data" / "calibration.json"
     return json.loads(f.read_text()) if f.exists() else {"games": {}, "props": {}}
@@ -532,8 +542,7 @@ def boards(priced: list[dict], top: int = 25) -> dict:
                         price = o.get(side)
                         likely.append({**base, "side": side, "p": o["p_" + side], "price": price,
                                        "ev": o.get("ev_" + side), "fair": o["fair_" + side]})
-    value = [v for v in value if v["ev"] > 0]
-    value.sort(key=lambda v: -v["ev"])
+    value = order_value(value)
     sheet, per_player, per_game = [], set(), {}
     for v in value:  # one bet per player and at most two per game, to limit correlated exposure
         if not v["proven"]:

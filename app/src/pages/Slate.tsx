@@ -28,10 +28,13 @@ export default function Slate() {
 
   const days = useMemo(() => {
     const set = new Set<string>()
-    for (const g of slate.data?.games ?? []) if (g.day && g.day >= today) set.add(g.day)
+    // only days the chosen sport actually plays, so NFL opens on Sunday rather than an empty Saturday
+    for (const g of slate.data?.games ?? []) {
+      if (g.day && g.day >= today && (s.league === 'all' || g.league === s.league)) set.add(g.day)
+    }
     return [...set].sort().slice(0, 4)
-  }, [slate.data, today])
-  const activeDay = day ?? days[0] ?? today
+  }, [slate.data, today, s.league])
+  const activeDay = day && days.includes(day) ? day : days[0] ?? today
 
   const leaguePicks = (list: Pick[]) => list.filter((p) => (s.league === 'all' || p.league === s.league) && p.day === activeDay)
   const picks = useMemo(() => {
