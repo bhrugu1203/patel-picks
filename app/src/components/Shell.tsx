@@ -34,7 +34,10 @@ const TITLES: Record<string, string> = Object.fromEntries(NAV.flatMap((g) => g.i
 function Logo({ compact }: { compact?: boolean }) {
   return (
     <Link to="/" className="flex items-center gap-2.5">
-      <span className="relative grid h-7 w-7 place-items-center rounded-[7px] border border-line-2 bg-surface-3 font-mono text-[11px] font-bold tracking-[-0.04em] text-ink">PP</span>
+      <svg aria-hidden viewBox="0 0 32 32" width="29" height="29" fill="currentColor">
+        <path d="M2 27V5h13a7 7 0 0 1 0 14H9v-5h6a2 2 0 1 0 0-4H7v17z" />
+        <path d="M11 27v-6h5a9 9 0 0 0 8-13 8 8 0 0 1-1 16h-7v3z" opacity=".55" />
+      </svg>
       <span className="display text-[15px] font-semibold tracking-[-0.03em]">Patel Picks</span>
       {!compact && <span className="num rounded border border-brand/30 px-1.5 py-px text-[9px] font-bold tracking-[0.14em] text-brand">PRO</span>}
     </Link>
@@ -65,7 +68,7 @@ function Status() {
 
 function Sidebar() {
   return (
-    <aside className="sticky top-0 flex h-screen w-[232px] flex-none flex-col border-r border-line bg-[color-mix(in_srgb,var(--surface)_80%,transparent)] backdrop-blur-md max-lg:hidden">
+    <aside className="sticky top-0 flex h-screen w-[206px] flex-none flex-col border-r border-line bg-bg backdrop-blur-md max-lg:hidden">
       <div className="px-[18px] pb-3.5 pt-[18px]"><Logo /></div>
       <nav className="flex-1 overflow-y-auto px-2.5 py-1.5">
         {NAV.map((g) => (
@@ -73,8 +76,8 @@ function Sidebar() {
             <h6 className="num mx-2 mb-1.5 mt-4 text-[9.5px] font-semibold uppercase tracking-[0.16em] text-muted">{g.group}</h6>
             {g.items.map(({ to, label, icon: Icon, end }) => (
               <NavLink key={to} to={to} end={end}
-                className={({ isActive }) => cx('group flex items-center gap-2.5 rounded-md px-2.5 py-[7px] font-medium transition-colors',
-                  isActive ? 'bg-surface-3 text-ink shadow-[inset_2px_0_0_var(--brand)] [&_svg]:text-brand' : 'text-ink-2 hover:bg-surface-3 hover:text-ink')}>
+                className={({ isActive }) => cx('group flex items-center gap-2.5 rounded-md px-2.5 py-[9px] text-[13px] font-medium transition-colors',
+                  isActive ? 'bg-brand-soft text-ink [&_svg]:text-brand' : 'text-ink-2 hover:bg-surface-3 hover:text-ink')}>
                 <Icon className="flex-none text-muted" />
                 {label}
               </NavLink>
@@ -155,7 +158,7 @@ function Topbar() {
     <div className="sticky top-0 z-20 terminal-header border-b border-white/10 bg-zinc-950/80 backdrop-blur-md">
     <div className="flex items-center gap-3.5 px-7 py-2.5 max-md:px-4">
       <div className="lg:hidden"><Logo compact /></div>
-      <div className="num text-[11px] uppercase tracking-[0.1em] text-muted max-lg:hidden">PP / <b className="font-semibold text-ink">{title}</b></div>
+      <div className="num text-[11px] uppercase tracking-[0.1em] text-muted max-lg:hidden">Workspace &nbsp; / &nbsp; <b className="font-semibold text-ink">{title}</b></div>
       <Search />
       <button className="btn h-8 w-8 p-0 max-md:ml-auto" title="Toggle theme" aria-label="Toggle theme"
         onClick={() => setSettings({ theme: s.theme === 'dark' ? 'light' : 'dark' })}>

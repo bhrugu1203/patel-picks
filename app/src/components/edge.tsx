@@ -63,7 +63,7 @@ export function ConfMeter({ value }: { value: number | null }) {
   )
 }
 
-/** Mini game-log bars against the line: green cleared it on this side, coral did not. */
+/** Mini game-log bars against the line: brighter bars cleared the line. */
 export function LogSpark({ values, line, side, w = 120, h = 34 }: { values: number[] | undefined; line: number; side: 'over' | 'under'; w?: number; h?: number }) {
   if (!values?.length) return <span className="block text-[10.5px] text-muted" style={{ width: w }}>no game log yet</span>
   const mx = Math.max(line * 1.5, ...values, 1)
@@ -74,7 +74,7 @@ export function LogSpark({ values, line, side, w = 120, h = 34 }: { values: numb
       {values.map((v, i) => {
         const good = side === 'over' ? v > line : v < line
         return <rect key={i} x={i * bw + 1} y={y(v)} width={Math.max(bw - 2, 1)} height={Math.max(h - y(v), 1)} rx={1}
-          fill={good ? 'var(--pos)' : 'var(--neg)'} fillOpacity={good ? 0.85 : 0.6} />
+          fill={good ? 'var(--text-2)' : 'var(--muted)'} fillOpacity={good ? 0.9 : 0.32} />
       })}
       <line x1={0} x2={w} y1={y(line)} y2={y(line)} stroke="var(--text-2)" strokeDasharray="3 2" strokeWidth={1} />
     </svg>

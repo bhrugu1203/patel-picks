@@ -35,6 +35,9 @@ export function PickDetail({ pick, onClose }: { pick: Pick | null; onClose?: () 
   }
   return (
     <aside className="card overflow-hidden">
+      <div className="num flex items-center justify-between border-b border-line bg-surface-2 px-4 py-3 text-[10px] uppercase tracking-[.12em] text-muted">
+        Player analysis <span>{pick.league} / {pick.stat.replaceAll('_', ' ')}</span>
+      </div>
       <div className="p-4">
         <div className="flex items-center gap-3">
           <TeamBadge team={{ abbr: teamMeta?.abbr ?? pick.team.slice(0, 3).toUpperCase(), color: teamMeta?.color }} size={36} />
@@ -42,18 +45,18 @@ export function PickDetail({ pick, onClose }: { pick: Pick | null; onClose?: () 
             <b className="block truncate text-[15px] font-semibold tracking-[-0.01em]">
               <PlayerLink league={pick.league} id={pick.player_id}>{pick.player}</PlayerLink>
             </b>
-            <small className="block truncate text-[12px] text-muted">{pick.team} vs {pick.opp} · {dayLabel(pick.day)} {timeET(pick.start)}</small>
+            <small className="block text-[11px] text-muted" title={`${pick.team} vs ${pick.opp}`}>{teamMeta?.abbr ?? pick.team} vs {props.data?.team_meta[pick.opp_id]?.abbr ?? pick.opp} · {dayLabel(pick.day)} {timeET(pick.start)}</small>
           </div>
-          <span className="ml-auto flex items-center gap-2">
-            <Grade g={pick.grade} big />
-            {onClose && <button aria-label="Close" className="text-muted hover:text-ink lg:hidden" onClick={onClose}><IX /></button>}
+          <span className="ml-auto flex shrink-0 items-center gap-2 whitespace-nowrap">
+            <Grade g={pick.grade} big={pick.grade !== '?'} />
+            {onClose && <button aria-label="Close" className="text-muted hover:text-ink xl:hidden" onClick={onClose}><IX /></button>}
           </span>
         </div>
         <div className="mt-3.5 flex flex-wrap items-baseline gap-x-2.5">
           <span className="text-[20px] font-semibold tracking-[-0.02em]">{sideLabel(pick.side)} {pick.line} {pick.label}</span>
           <span className="num text-muted">{fmtOdds(pick.price, s.odds)} · <Book name={pick.book} /></span>
         </div>
-        {pick.status && <p className="mt-1 text-[12px] text-warn">Status: {pick.status}</p>}
+        {pick.status && pick.status !== 'Active' && <p className="mt-1 text-[12px] text-warn">Status: {pick.status}</p>}
       </div>
       <div className="grid grid-cols-3 border-y border-line [&>*:nth-child(-n+3)]:border-b [&>*]:border-line [&>*:not(:nth-child(3n))]:border-r">
         <Stat label="Model" value={pct(pick.p)} />
@@ -64,6 +67,17 @@ export function PickDetail({ pick, onClose }: { pick: Pick | null; onClose?: () 
         <Stat label={s.stakeMode === 'flat' ? 'Flat stake' : `${s.kellyFraction === 0.25 ? '¼' : s.kellyFraction} Kelly stake`}
           value={stake == null ? '—' : `${stake.toFixed(2)}u`} />
       </div>
+      {log.length > 0 && (
+        <div className="border-b border-line px-4 py-3.5">
+          <h3 className="mb-2 flex flex-wrap items-center gap-1 text-[12px] font-semibold text-ink-2">
+            Recent form
+            <span className="num ml-auto text-[10.5px] font-normal text-muted">
+              {[5, 10, 20].map((n) => { const h = hits(n); return h ? `L${n} ${h.hit}/${h.n}` : null }).filter(Boolean).join(' · ')}
+            </span>
+          </h3>
+          <LogBars log={log.slice(-15)} line={pick.line} side={pick.side} height={120} />
+        </div>
+      )}
       {pick.proj != null && pick.proj > 0 && (
         <div className="border-b border-line px-4 py-3.5">
           <h3 className="mb-1 flex text-[12px] font-semibold text-ink-2">Model distribution<span className="ml-auto font-normal text-muted">fitted to the model's own chance</span></h3>
@@ -77,17 +91,6 @@ export function PickDetail({ pick, onClose }: { pick: Pick | null; onClose?: () 
           {pick.why.con.map((t) => <li key={t} className="flex gap-2"><IX className="mt-0.5 flex-none text-neg" width={14} height={14} />{t}</li>)}
         </ul>
       </div>
-      {log.length > 0 && (
-        <div className="border-b border-line px-4 py-3.5">
-          <h3 className="mb-1 flex text-[12px] font-semibold text-ink-2">
-            Recent games vs the line
-            <span className="num ml-auto font-normal text-muted">
-              {[5, 10, 20].map((n) => { const h = hits(n); return h ? `L${n} ${h.hit}/${h.n}` : null }).filter(Boolean).join(' · ')}
-            </span>
-          </h3>
-          <LogBars log={log.slice(-15)} line={pick.line} side={pick.side} height={120} />
-        </div>
-      )}
       <div className="border-b border-line px-4 py-3.5 text-[12.5px]">
         <h3 className="mb-2 text-[12px] font-semibold text-ink-2">Line and price</h3>
         <div className="grid grid-cols-2 gap-y-1.5 text-ink-2">

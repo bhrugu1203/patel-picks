@@ -8,7 +8,7 @@ import type { LineMarket } from '../lib/types'
 
 const tipStyle = {
   background: 'var(--surface)', border: '1px solid var(--border-2)', borderRadius: 8, fontSize: 12,
-  color: 'var(--text)', boxShadow: '0 8px 24px rgba(0,0,0,.25)',
+  color: 'var(--text)',
 }
 
 /** Distribution of a count stat implied by the model: a negative binomial with the model's mean, its
