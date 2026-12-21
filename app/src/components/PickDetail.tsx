@@ -1,7 +1,7 @@
 import { Link, useNavigate } from 'react-router'
 import { addBet } from '../lib/bets'
 import { useData } from '../lib/data'
-import { dayLabel, fmtOdds, pct, pts, sideLabel, signedPct, timeET, units } from '../lib/format'
+import { dayLabel, evTone, fmtOdds, pct, pts, sideLabel, signedPct, timeET, units } from '../lib/format'
 import { kellyUnits } from '../lib/odds'
 import { useSettings } from '../lib/settings'
 import type { Pick } from '../lib/types'
@@ -58,9 +58,9 @@ export function PickDetail({ pick, onClose }: { pick: Pick | null; onClose?: () 
       <div className="grid grid-cols-3 border-y border-line [&>*:nth-child(-n+3)]:border-b [&>*]:border-line [&>*:not(:nth-child(3n))]:border-r">
         <Stat label="Model" value={pct(pick.p)} />
         <Stat label="Market no-vig" value={pct(pick.p_nv)} />
-        <Stat label="Edge" value={pts(pick.p_nv != null ? pick.p - pick.p_nv : null)} tone="text-pos" />
+        <Stat label="Edge" value={pts(pick.p_nv != null ? pick.p - pick.p_nv : null)} tone="text-ink-2" />
         <Stat label="Projection" value={pick.proj ?? '—'} />
-        <Stat label="Expected value" value={signedPct(pick.ev)} tone={pick.ev && pick.ev > 0 ? 'text-pos' : 'text-neg'} />
+        <Stat label="Expected value" value={signedPct(pick.ev)} tone={evTone(pick.ev)} />
         <Stat label={s.stakeMode === 'flat' ? 'Flat stake' : `${s.kellyFraction === 0.25 ? '¼' : s.kellyFraction} Kelly stake`}
           value={stake == null ? '—' : `${stake.toFixed(2)}u`} />
       </div>
@@ -73,7 +73,7 @@ export function PickDetail({ pick, onClose }: { pick: Pick | null; onClose?: () 
       <div className="border-b border-line px-4 py-3.5">
         <h3 className="mb-2 flex text-[12px] font-semibold text-ink-2">Why this pick<span className="ml-auto font-normal text-muted">from the model's inputs</span></h3>
         <ul className="grid gap-1.5 text-[12.5px] text-ink-2">
-          {pick.why.pro.map((t) => <li key={t} className="flex gap-2"><ICheckSm className="mt-0.5 flex-none text-pos" width={14} height={14} />{t}</li>)}
+          {pick.why.pro.map((t) => <li key={t} className="flex gap-2"><ICheckSm className="mt-0.5 flex-none text-ink-2" width={14} height={14} />{t}</li>)}
           {pick.why.con.map((t) => <li key={t} className="flex gap-2"><IX className="mt-0.5 flex-none text-neg" width={14} height={14} />{t}</li>)}
         </ul>
       </div>

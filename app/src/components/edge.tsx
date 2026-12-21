@@ -1,12 +1,13 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
 import { useProps } from '../lib/data'
-import { fmtOdds, LEAGUE_NAME, pct, signedPct, timeET } from '../lib/format'
+import { FormBar, MarketPill } from './Market'
+import { evTone, fmtOdds, LEAGUE_NAME, pct, signedPct, timeET } from '../lib/format'
 import { useSettings } from '../lib/settings'
 import { clearSlip, quote, removeLeg, type SlipLeg, toggleLeg, useSlip } from '../lib/slip'
 import type { Pick } from '../lib/types'
 import { IX } from './icons'
-import { Book, cx, Grade, PlayerLink, TeamBadge } from './ui'
+import { cx, Grade, PlayerLink, TeamBadge } from './ui'
 
 const LOG_LEAGUES = ['nba', 'nhl', 'nfl', 'mlb']
 
@@ -34,7 +35,7 @@ export function hitRate(values: number[] | undefined, line: number, side: 'over'
   return { hit, n: values.length, rate: hit / values.length }
 }
 
-/** Glowing hit-rate pill: green at 60%+, coral at 40% or less. */
+/** Recent hit-rate pill: green at 60%+, coral at 40% or less. */
 export function HitPill({ rate, n, label = 'HIT' }: { rate: number | null; n: number; label?: string }) {
   if (rate == null) return null
   const tone = rate >= 0.6 ? 'pill-pos' : rate <= 0.4 ? 'pill-neg' : 'pill-mid'
@@ -54,7 +55,7 @@ export function ConfMeter({ value }: { value: number | null }) {
     <span className="inline-flex items-center gap-1.5" title={`Model confidence ${Math.round(value)}/100: how much data and agreement sits behind this number`}>
       <span className="flex gap-[2px]">
         {[0, 1, 2, 3, 4].map((i) => (
-          <i key={i} className={cx('block h-[9px] w-[4px] rounded-[1px] transition-colors', i < on ? (value >= 60 ? 'bg-pos' : 'bg-brand') : 'bg-line-2')} />
+          <i key={i} className={cx('block h-[9px] w-[4px] rounded-[1px] transition-colors', i < on ? 'bg-ink-2' : 'bg-line-2')} />
         ))}
       </span>
       <span className="num text-[10.5px] text-muted">{Math.round(value)}</span>
@@ -114,45 +115,33 @@ export function EdgeCard({ pick, log, selected, onSelect, teams }: {
   const edge = pick.p_nv != null ? pick.p - pick.p_nv : null
   return (
     <article onClick={onSelect}
-      className={cx('card card-hover rise-in relative cursor-pointer overflow-hidden p-3.5', active && 'card-active', selected && !active && 'border-brand/50')}>
-      <div className="flex items-start gap-2.5">
-        <TeamBadge team={t} size={30} />
+      className={cx('card card-hover rise-in relative min-w-0 cursor-pointer p-3', active && 'card-active', selected && !active && 'border-brand/40')}>
+      <div className="flex items-center gap-2.5">
+        <TeamBadge team={t} size={32} />
         <div className="min-w-0 flex-1">
-          <div className="flex items-center gap-1.5">
-            <b className="truncate text-[13.5px] font-semibold"><PlayerLink league={pick.league} id={pick.player_id}>{pick.player}</PlayerLink></b>
-            <span className="num rounded-[3px] bg-surface-3 px-1 text-[9.5px] font-semibold tracking-[0.06em] text-muted">{LEAGUE_NAME[pick.league] ?? pick.league}</span>
-          </div>
-          <p className="truncate text-[12px] text-ink-2">
-            <span className={cx('font-semibold', pick.side === 'over' ? 'text-pos' : 'text-brand')}>{pick.side === 'over' ? 'OVER' : 'UNDER'}</span>
-            {' '}<span className="num">{pick.line}</span> {pick.label}
-          </p>
-          <p className="truncate text-[11px] text-muted">vs {pick.opp.split(' ').slice(-1)[0]} · {timeET(pick.start)}</p>
+          <b className="block truncate font-semibold"><PlayerLink league={pick.league} id={pick.player_id}>{pick.player}</PlayerLink></b>
+          <p className="truncate text-[11px] text-muted">{LEAGUE_NAME[pick.league]} · vs {pick.opp.split(' ').slice(-1)[0]} · {timeET(pick.start)}</p>
         </div>
         <div className="text-right">
-          <span className={cx('num block text-[17px] font-semibold leading-none tracking-[-0.02em]', (pick.ev ?? 0) > 0 ? 'text-pos' : 'text-muted')}>{signedPct(pick.ev)}</span>
-          <span className="num mt-1 block text-[9.5px] uppercase tracking-[0.08em] text-muted">EV</span>
+          <span className={cx('num block text-[15px] font-semibold', evTone(pick.ev))}>{signedPct(pick.ev)}</span>
+          <span className="num block text-[10px] text-muted">EV</span>
         </div>
       </div>
-
-      <div className="mt-3 flex items-end justify-between gap-3">
-        <LogSpark values={log} line={pick.line} side={pick.side} w={132} h={30} />
-        <div className="grid justify-items-end gap-1">
-          <HitPill rate={l10?.rate ?? null} n={l10?.n ?? 0} />
-          <ConfMeter value={pick.conf} />
-        </div>
-      </div>
-
-      <div className="mt-3 grid grid-cols-3 border-y border-line py-2 text-center">
-        <span><span className="num block text-[9.5px] uppercase tracking-[0.08em] text-muted">Model</span><b className="num text-[12.5px]">{pct(pick.p, 0)}</b></span>
-        <span className="border-x border-line"><span className="num block text-[9.5px] uppercase tracking-[0.08em] text-muted">Book</span><b className="num text-[12.5px] text-ink-2">{pct(pick.p_nv, 0)}</b></span>
-        <span><span className="num block text-[9.5px] uppercase tracking-[0.08em] text-muted">Edge</span><b className={cx('num text-[12.5px]', edge != null && edge > 0 ? 'text-pos' : 'text-muted')}>{edge == null ? '—' : `${edge > 0 ? '+' : ''}${(edge * 100).toFixed(1)}`}</b></span>
-      </div>
-
-      <div className="mt-2.5 flex items-center gap-2">
-        <Book name={pick.book} />
-        <span className="num text-[13px] font-semibold">{fmtOdds(pick.price, s.odds)}</span>
+      <div className="my-3 flex flex-wrap items-center justify-between gap-2">
+        <button onClick={(event) => { event.stopPropagation(); onSelect?.() }} aria-label={`Inspect ${pick.player} ${pick.label}`}>
+          <MarketPill {...pick} odds={fmtOdds(pick.price, s.odds)} />
+        </button>
         <Grade g={pick.grade} />
-        <span className="ml-auto"><SlipToggle leg={legFromPick(pick)} /></span>
+      </div>
+      <div className="grid grid-cols-3 border-y border-line py-2 text-center">
+        <span><span className="block text-[11px] text-muted">Model</span><b className="num text-xs">{pct(pick.p)}</b></span>
+        <span className="border-x border-line"><span className="block text-[11px] text-muted">No-vig</span><b className="num text-xs">{pct(pick.p_nv)}</b></span>
+        <span><span className="block text-[11px] text-muted">Edge (pp)</span><b className="num text-xs">{edge == null ? '—' : `${edge > 0 ? '+' : ''}${(edge * 100).toFixed(1)}`}</b></span>
+      </div>
+      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
+        <FormBar rate={l10?.rate} n={l10?.n} />
+        <ConfMeter value={pick.conf} />
+        <SlipToggle leg={legFromPick(pick)} compact />
       </div>
     </article>
   )

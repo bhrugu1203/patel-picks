@@ -103,3 +103,9 @@ export const bookAbbr = (b: string | null | undefined) => (b ? BOOK_ABBR[b] ?? b
 export const LEAGUE_NAME: Record<string, string> = {
   nfl: 'NFL', ncaaf: 'NCAAF', nba: 'NBA', wnba: 'WNBA', ncaab: 'NCAAB', mlb: 'MLB', nhl: 'NHL', mls: 'MLS',
 }
+
+export function evTone(ev: number | null) {
+  if (!ev) return 'text-muted'
+  if (ev < 0) return 'text-neg'
+  return ev < 0.03 || ev > 0.06 ? 'text-warn' : 'text-pos'
+}

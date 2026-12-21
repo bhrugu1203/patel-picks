@@ -1,5 +1,5 @@
 import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, NavLink, useLocation, useNavigate } from 'react-router'
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { lossSince, useBets } from '../lib/bets'
 import { useData } from '../lib/data'
 import { ago, LEAGUE_NAME, timeET, todayET } from '../lib/format'
@@ -34,7 +34,7 @@ const TITLES: Record<string, string> = Object.fromEntries(NAV.flatMap((g) => g.i
 function Logo({ compact }: { compact?: boolean }) {
   return (
     <Link to="/" className="flex items-center gap-2.5">
-      <span className="relative grid h-7 w-7 place-items-center rounded-[7px] border border-pos/40 bg-pos-soft font-mono text-[11px] font-bold tracking-[-0.04em] text-pos shadow-[0_0_18px_-6px_var(--pos)]">PP</span>
+      <span className="relative grid h-7 w-7 place-items-center rounded-[7px] border border-line-2 bg-surface-3 font-mono text-[11px] font-bold tracking-[-0.04em] text-ink">PP</span>
       <span className="display text-[15px] font-semibold tracking-[-0.03em]">Patel Picks</span>
       {!compact && <span className="num rounded border border-brand/30 px-1.5 py-px text-[9px] font-bold tracking-[0.14em] text-brand">PRO</span>}
     </Link>
@@ -132,7 +132,7 @@ function Search() {
         <span className="rounded border border-line-2 px-1 text-[10.5px]">⌘K</span>
       </div>
       {open && results.length > 0 && (
-        <div className="card absolute inset-x-0 top-10 z-30 overflow-hidden shadow-xl">
+        <div className="card absolute inset-x-0 top-10 z-30 overflow-hidden">
           {results.map((r) => (
             <button key={r.key} onMouseDown={() => { nav(r.to); setQ('') }}
               className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left hover:bg-surface-3">
@@ -152,7 +152,7 @@ function Topbar() {
   const base = '/' + (loc.pathname.split('/')[1] ?? '')
   const title = TITLES[base === '/' ? '/' : base] ?? (base === '/player' ? 'Player' : base === '/game' ? 'Game' : '')
   return (
-    <div className="sticky top-0 z-20 border-b border-line bg-[color-mix(in_srgb,var(--bg)_80%,transparent)] backdrop-blur-md">
+    <div className="sticky top-0 z-20 terminal-header border-b border-white/10 bg-zinc-950/80 backdrop-blur-md">
     <div className="flex items-center gap-3.5 px-7 py-2.5 max-md:px-4">
       <div className="lg:hidden"><Logo compact /></div>
       <div className="num text-[11px] uppercase tracking-[0.1em] text-muted max-lg:hidden">PP / <b className="font-semibold text-ink">{title}</b></div>
@@ -168,45 +168,33 @@ function Topbar() {
   )
 }
 
-/** Telemetry strip: sport filters with live edge counts and the model's status. */
 function Telemetry() {
   const s = useSettings()
-  const slate = useData('slate')
+  const { pathname } = useLocation()
+  const [params, setParams] = useSearchParams()
   const meta = useData('meta')
-  const today = todayET()
-  const counts = useMemo(() => {
-    const c: Record<string, number> = {}
-    for (const p of slate.data?.picks ?? []) {
-      if ((p.ev ?? 0) < s.evMin || p.grade === '?' || (p.day ?? '') < today) continue
-      c[p.league] = (c[p.league] ?? 0) + 1
-    }
-    return c
-  }, [slate.data, s.evMin, today])
-  const leagues = (meta.data?.leagues ?? []).filter((l) => l.modeled || l.games > 0)
-  const total = Object.values(counts).reduce((a, b) => a + b, 0)
-  const m = meta.data
-  const fresh = m ? Date.now() - new Date(m.generated).getTime() < 3 * 3600 * 1000 : false
-  const pill = (key: string, label: string, n: number | undefined) => {
-    const on = s.league === key
-    return (
-      <button key={key} onClick={() => setSettings({ league: key })} aria-pressed={on}
-        className={cx('num flex flex-none items-center gap-1.5 rounded-md border px-2.5 py-1 text-[11px] font-semibold tracking-[0.06em] transition-all',
-          on ? 'border-brand/50 bg-brand-soft text-brand shadow-[0_0_14px_-4px_var(--brand)]' : 'border-transparent text-ink-2 hover:border-line hover:text-ink')}>
-        <span className={cx('h-1.5 w-1.5 rounded-full', on ? 'bg-brand shadow-[0_0_6px_var(--brand)]' : n ? 'bg-pos/70' : 'bg-line-2')} />
-        {label}
-        <span className={cx('tabular-nums', n ? 'text-pos' : 'text-muted')}>{n ?? 0}</span>
-      </button>
-    )
+  const positive = params.get('ev') === 'positive'
+  const props = pathname === '/props'
+  const leagues = (meta.data?.leagues ?? []).filter((l) => l.modeled || (!props && l.games > 0))
+  const keys = [...new Set(['nba', 'nfl', ...leagues.map((l) => l.key)])]
+  const current = keys.includes(s.league) ? s.league : 'all'
+  const toggle = () => {
+    const next = new URLSearchParams(params)
+    if (positive) next.delete('ev')
+    else next.set('ev', 'positive')
+    setParams(next, { replace: true })
   }
+  if (!['/', '/props', '/games', '/lines'].includes(pathname)) return null
+  const pill = (key: string) => (
+    <button key={key} className="market-filter" aria-pressed={current === key}
+      onClick={() => setSettings({ league: key })}>{key === 'all' ? 'All' : LEAGUE_NAME[key] ?? key.toUpperCase()}</button>
+  )
   return (
-    <div className="flex items-center gap-1 overflow-x-auto border-b border-line px-7 py-1.5 [scrollbar-width:none] max-md:px-3">
-      {pill('all', 'ALL', total)}
-      {leagues.map((l) => pill(l.key, l.name.toUpperCase(), counts[l.key]))}
-      <div className="num ml-auto flex flex-none items-center gap-3 pl-4 text-[10.5px] tracking-[0.06em] text-muted max-md:hidden">
-        <span className="flex items-center gap-1.5"><span className={cx('live-dot', !fresh && 'stale')} />{fresh ? 'MODEL LIVE' : 'BOARD STALE'}</span>
-        <span>EDGES <b className="text-pos">{total}</b></span>
-        {m && <span>SYNC {timeET(m.generated)} ET</span>}
-      </div>
+    <div aria-label="Market filters" role="group" className="flex items-center gap-1.5 overflow-x-auto px-7 pb-2.5 [scrollbar-width:none] max-md:px-3">
+      {['all', 'nba', 'nfl'].map(pill)}
+      {(props || pathname === '/') && <button className="market-filter" aria-pressed={positive} onClick={toggle}>+EV Only</button>}
+      {keys.slice(2).map(pill)}
+      {meta.data && <span className="num ml-auto flex-none pl-4 text-[11px] text-muted max-md:hidden">Updated {timeET(meta.data.generated)} ET</span>}
     </div>
   )
 }

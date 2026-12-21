@@ -79,7 +79,7 @@ export default function Cards() {
   )
 }
 
-const C = { bg: '#0a0b0d', panel: '#14161a', line: '#262a31', text: '#f3f4f6', muted: '#8b929c', brand: '#5b8cff', pos: '#22c55e', neg: '#ef4444' }
+const C = { bg: '#09090B', panel: '#121215', line: 'rgba(255,255,255,.08)', text: '#f3f4f6', muted: '#8b929c', brand: '#d4d4d8', pos: '#10B981', neg: '#ef4444' }
 
 function ShareCard({ kind, size, pick, top, record }: { kind: Kind; size: Size; pick?: Pick; top: Pick[]; record?: RecordData }) {
   const story = size === 'story'
@@ -90,7 +90,7 @@ function ShareCard({ kind, size, pick, top, record }: { kind: Kind; size: Size; 
       display: 'flex', flexDirection: 'column', gap: story ? 56 : 40, boxSizing: 'border-box',
     }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
-        <div style={{ width: 64, height: 64, borderRadius: 16, background: 'linear-gradient(135deg,#5b8cff,#8b5cf6)', display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 26 }}>PP</div>
+        <div style={{ width: 64, height: 64, borderRadius: 16, background: C.panel, display: 'grid', placeItems: 'center', fontWeight: 800, fontSize: 26 }}>PP</div>
         <div>
           <div style={{ fontWeight: 700, fontSize: 30, letterSpacing: '-0.02em' }}>Patel Picks</div>
           <div style={{ color: C.muted, fontSize: 22 }}>{longDate(todayET())}</div>

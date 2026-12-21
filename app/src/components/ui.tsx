@@ -13,7 +13,7 @@ export function PageHead({ title, sub, actions }: { title: string; sub?: ReactNo
   return (
     <div className="mb-5 flex flex-wrap items-end gap-4">
       <div className="min-w-0">
-        <h1 className="text-[22px] font-semibold tracking-[-0.025em]">{title}</h1>
+        <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{title}</h1>
         {sub && <p className="mt-0.5 text-[13px] text-muted">{sub}</p>}
       </div>
       {actions && <div className="ml-auto flex flex-wrap gap-2">{actions}</div>}
@@ -28,7 +28,7 @@ export function Card({ children, className }: { children: ReactNode; className?:
 export function CardHead({ title, sub, right }: { title: ReactNode; sub?: ReactNode; right?: ReactNode }) {
   return (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-3">
-      <h2 className="text-[14px] font-semibold tracking-[-0.01em]">{title}</h2>
+      <h2 className="text-[14px] font-semibold tracking-[-0.02em]">{title}</h2>
       {sub && <span className="text-[12px] text-muted">{sub}</span>}
       {right && <div className="ml-auto flex flex-wrap items-center gap-1.5">{right}</div>}
     </div>
@@ -39,7 +39,7 @@ export function Kpi({ label, value, tone, foot, hint, spark }: {
   label: string; value: ReactNode; tone?: 'pos' | 'neg' | null; foot?: ReactNode; hint?: string; spark?: ReactNode
 }) {
   return (
-    <div className="card grid grid-cols-[1fr_auto] items-end gap-x-3 px-4 py-3.5">
+    <div className="card grid grid-cols-[1fr_auto] items-start gap-x-3 px-4 py-3 max-sm:px-3 max-sm:py-2.5">
       <span className="col-span-2 flex items-center gap-1.5 text-[12px] font-medium text-muted">
         {label}
         {hint && <span title={hint} className="text-muted"><IInfo width={13} height={13} /></span>}
@@ -55,7 +55,7 @@ export function Kpi({ label, value, tone, foot, hint, spark }: {
 
 const GRADE_STYLE: Record<string, string> = {
   A: 'text-pos bg-pos-soft',
-  B: 'text-brand bg-brand-soft',
+  B: 'text-warn bg-warn-soft',
   C: 'text-ink-2 bg-surface-3',
   '?': 'text-warn bg-warn-soft',
 }
@@ -89,28 +89,12 @@ export function Odds({ a }: { a: number | null | undefined }) {
 /** Team badge: abbreviation on the team's colour (no logos, so nothing to license or hotlink). */
 export function TeamBadge({ team, size = 28 }: { team: Pick | TeamRef | { abbr?: string | null; color?: string | null } | null; size?: number }) {
   const abbr = (team as TeamRef)?.abbr ?? ''
-  const raw = (team as TeamRef)?.color
-  const color = raw ? `#${raw.replace('#', '')}` : '#3b3f46'
-  const dark = isDark(color)
   return (
-    <span
-      className="inline-grid flex-none place-items-center font-bold tracking-[-0.02em]"
-      style={{
-        width: size, height: size, borderRadius: Math.round(size / 4), background: color,
-        color: dark ? '#fff' : '#111', fontSize: size <= 24 ? 8.5 : size >= 40 ? 12 : 10,
-        boxShadow: 'inset 0 0 0 1px rgba(255,255,255,.08)',
-      }}
-    >
-      {(abbr || '').slice(0, 4)}
+    <span className="num inline-grid flex-none place-items-center rounded-lg border border-line-2 bg-surface-3 font-semibold text-ink-2"
+      style={{ width: size, height: size, fontSize: size <= 24 ? 9 : size >= 40 ? 12 : 10 }}>
+      {abbr.slice(0, 4)}
     </span>
   )
-}
-
-function isDark(hex: string) {
-  const h = hex.replace('#', '')
-  if (h.length < 6) return true
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16))
-  return 0.299 * r + 0.587 * g + 0.114 * b < 170
 }
 
 export function Segmented<T extends string>({ value, options, onChange, className }: {
@@ -133,7 +117,7 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
 
 export function Empty({ title, children }: { title: string; children?: ReactNode }) {
   return (
-    <div className="px-6 py-12 text-center">
+    <div role="status" className="px-6 py-10 text-center">
       <p className="font-medium text-ink-2">{title}</p>
       {children && <div className="mx-auto mt-1.5 max-w-md text-[12.5px] text-muted">{children}</div>}
     </div>
@@ -144,7 +128,7 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
   return (
     <div className="grid gap-3 p-4" aria-busy="true" aria-label={label}>
       {[0, 1, 2, 3].map((i) => (
-        <div key={i} className="h-9 animate-pulse rounded-md bg-surface-3" style={{ opacity: 1 - i * 0.2 }} />
+        <div key={i} className="skeleton h-12 rounded-lg" style={{ opacity: 1 - i * 0.2 }} />
       ))}
     </div>
   )
