@@ -44,3 +44,47 @@ describe('bet tracker', () => {
     expect(r.pProfit).toBeGreaterThan(0.6)
   })
 })
+
+import { calendarDate, newEntries, numeric } from './bets'
+
+describe('local tracker safeguards', () => {
+  it('round-trips quotes, commas, unicode and embedded newlines', () => {
+    const one = bet({ desc: 'Game 1, "A"\nGame 2, ½ point', book: 'DraftKings' })
+    const result = fromCsv('\uFEFF' + toCsv([one]))
+    expect(result.skipped).toBe(0)
+    expect(result.bets[0].desc).toBe(one.desc)
+  })
+
+  it('recognizes a backup already present without dropping intentional duplicate rows', () => {
+    const row = bet({ desc: 'Sample, over' })
+    const backup = fromCsv(toCsv([row, row])).bets
+    expect(newEntries(backup, [row])).toHaveLength(1)
+    expect(newEntries(backup, [row, row])).toHaveLength(0)
+    expect(newEntries(backup, [])).toHaveLength(2)
+  })
+
+  it('rejects impossible dates, infinite stakes, blank descriptions and invalid prices', () => {
+    expect(calendarDate('2024-02-29')).toBe(true)
+    expect(calendarDate('2025-02-29')).toBe(false)
+    const csv = ['date,desc,odds,stake,result', '2026-02-30,Text,-110,1,win', '2026-02-28,Text,-110,Infinity,loss',
+      '2026-02-28,,-110,1,pending', '2026-02-28,Text,99,1,push', '2026-02-28,Text,-110,1,invalid',
+      '2026-02-28,Text,−115,2,void'].join('\r\n')
+    const result = fromCsv(csv)
+    expect(result.skipped).toBe(5)
+    expect(result.bets.map((b) => b.odds)).toEqual([-115])
+    expect(numeric('1e1000')).toBeNull()
+    expect(numeric('+124')).toBe(124)
+  })
+
+  it('keeps text literal in spreadsheets and restores the original description', () => {
+    const row = bet({ desc: '=2+2' })
+    const csv = toCsv([row])
+    expect(csv).toContain("'=2+2")
+    expect(fromCsv(csv).bets[0].desc).toBe(row.desc)
+  })
+
+  it('distinguishes pushes and voids and never stakes either in the ROI denominator', () => {
+    const stats = betStats([bet({ result: 'push' }), bet({ result: 'void' }), bet({ result: 'loss' })])
+    expect(stats).toMatchObject({ pushes: 1, voids: 1, staked: 1, losses: 1, roi: -1 })
+  })
+})

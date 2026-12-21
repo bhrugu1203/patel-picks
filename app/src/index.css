@@ -114,6 +114,7 @@
     letter-spacing: -0.01em;
   }
   .card {
+    min-width: 0;
     background: var(--surface);
     border: 1px solid var(--border);
     border-radius: var(--radius);
@@ -127,7 +128,7 @@
     background: var(--surface-3);
   }
   .card-active {
-    border-color: color-mix(in srgb, var(--pos) 55%, transparent);
+    border-color: var(--text-2);
   }
   .glass {
     background: color-mix(in srgb, var(--surface) 78%, transparent);
@@ -182,7 +183,7 @@
     font-size: 12.5px;
     white-space: nowrap;
     color: var(--text);
-    transition: background 0.12s, border-color 0.12s;
+    transition: background 150ms, border-color 150ms;
   }
   .btn:hover {
     background: var(--surface-3);
@@ -446,12 +447,54 @@
 .desk-table td:first-child { white-space: normal; }
 .desk-table tbody tr.row-sel { background: color-mix(in srgb, var(--text) 4%, var(--surface)); }
 @media (max-width: 580px) {
-  .desk-strip { gap: 14px; margin-bottom: 12px; }
+  .desk-strip { gap: 12px; margin-bottom: 12px; padding-block: 8px; }
   .desk-strip span { display: grid; gap: 4px; font-size: 10px; }
   .desk-strip span:first-child, .desk-strip > svg { display: none; }
   .desk-strip b { margin: 0; font-size: 12px; }
   .desk-strip { justify-content: space-between; }
-  .desk-tab { font-size: 11px; }
+  .desk-tab { font-size: 11px; height: 40px; }
   .market-pill { padding-inline: 6px; font-size: 10px; gap: 4px; }
   .desk-table .market-pill { white-space: normal; }
+}
+
+.terminal-dialog::backdrop {
+  background: rgba(9, 9, 11, .72);
+  backdrop-filter: blur(4px);
+}
+.tbl.book-comparison :is(td,th) { padding: 8px 6px; }
+.tbl.book-comparison :is(td,th):first-child { padding-left: 12px; white-space: normal; }
+.tbl.book-comparison :is(td,th):last-child { padding-right: 12px; }
+
+/* Keep the active sport visible on phones without a second row of filters. */
+.other-sports { min-width: 0; flex: 0 1 auto; max-width: 88px; background: var(--surface); }
+.other-sports:has(option:checked:not([disabled])) { background: var(--text); color: var(--bg); }
+.other-sports option { background: var(--surface); color: var(--text); }
+html { scroll-padding-block: 110px 90px; }
+:root:has(.btn-slip.on) { scroll-padding-bottom: 145px; }
+main:has(+ nav + .glass) { padding-bottom: calc(130px + env(safe-area-inset-bottom)); }
+@media (max-width: 639px) {
+  .market-filter { padding: 7px 10px; }
+  .other-sports { padding: 7px 5px; }
+  .card .tbl:not(.props-table, .book-comparison) th { font-size: 10px; }
+  .card .tbl:not(.props-table, .book-comparison) :is(td,th) { padding-inline: 7px; }
+  .card .tbl:not(.props-table, .book-comparison) td { font-size: 12px; }
+  .desk-view { height: 32px; width: 32px; }
+  .desk-table .hit-progress { min-width: 54px; }
+  .desk-table .hit-progress > span { gap: 4px; }
+  .input, .btn:not(.btn-slip) { min-height: 34px; }
+  .btn-slip, .chip { min-height: 32px; }
+  input.input { font-size: 16px; }
+}
+@media (max-width: 374px) {
+  .market-filter { padding-inline: 7px; font-size: 11px; }
+  .other-sports { padding-inline: 4px; }
+  .desk-toolbar .desk-tab { font-size: 10.5px; }
+  .desk-toolbar .desk-view { width: 27px; }
+  .desk-table .hit-progress { min-width: 42px; }
+  .desk-table .hit-progress > span { flex-direction: column; gap: 0; }
+  .desk-table .hit-progress > span > span:first-child { font-size: 9px; }
+  .desk-table td:first-child .flex { gap: 7px; }
+  .tbl.props-table :is(td,th) { padding-inline: 5px; }
+  .tbl.props-table td:first-child { padding-left: 8px; }
+  .tbl.props-table .market-pill { white-space: normal; }
 }

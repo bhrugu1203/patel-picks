@@ -1,9 +1,9 @@
-import { useSyncExternalStore } from 'react'
+import { localStore } from './local'
+import { bookName, gameKey, validPrice } from './markets'
 import { americanToDecimal, decimalToAmerican } from './odds'
+import type { Pick } from './types'
 
-// The bet slip is a scratchpad for the user's own parlay: it lives in this browser only and never
-// places anything. Legs come from picks or parlay cards; the dock prices the combination.
-
+// Local analysis only. Legacy entries have no start or publication timestamp.
 export interface SlipLeg {
   id: string
   league: string
@@ -17,81 +17,80 @@ export interface SlipLeg {
   price: number | null
   p: number
   book: string
+  start?: string | null
+  version?: string
 }
 
-const KEY = 'pp.slip'
-const MAX_LEGS = 12
-const listeners = new Set<() => void>()
+export const MAX_LEGS = 12
+const slip = localStore<SlipLeg[]>('pp.slip', [], (data) => {
+  if (!Array.isArray(data) || !data.every((l) => l && typeof l.id === 'string' && typeof l.gameId === 'string' &&
+    typeof l.book === 'string' && Number.isFinite(l.p) && Number.isFinite(l.line))) throw new Error('Invalid slip')
+  return data
+})
+export const useSlip = slip.useValue
+const match = (l: SlipLeg) => gameKey(l.league, l.gameId)
+const market = (l: SlipLeg) => [match(l), l.playerId, l.stat].join('|')
 
-function load(): SlipLeg[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    return Array.isArray(v) ? v.slice(0, MAX_LEGS) : []
-  } catch {
-    return []
-  }
+export function sameQuote(a: SlipLeg, b: SlipLeg) {
+  return market(a) === market(b) && a.side === b.side && a.line === b.line && a.price === b.price &&
+    a.version === b.version && a.p === b.p && bookName(a.book) === bookName(b.book)
 }
 
-let legs: SlipLeg[] = typeof localStorage === 'undefined' ? [] : load()
-
-function save(next: SlipLeg[]) {
-  legs = next.slice(0, MAX_LEGS)
-  try {
-    localStorage.setItem(KEY, JSON.stringify(legs))
-  } catch {
-    /* private mode: keep it in memory */
-  }
-  for (const l of listeners) l()
-}
-
-function subscribe(fn: () => void) {
-  listeners.add(fn)
-  return () => listeners.delete(fn)
-}
-
-export function useSlip(): SlipLeg[] {
-  return useSyncExternalStore(subscribe, () => legs, () => legs)
-}
-
-export const inSlip = (id: string) => legs.some((l) => l.id === id)
-
-/** Adds the leg, or removes it if it is already there. A new side of the same prop replaces the old one. */
-export function toggleLeg(leg: SlipLeg) {
-  if (inSlip(leg.id)) return save(legs.filter((l) => l.id !== leg.id))
-  const same = (l: SlipLeg) => l.playerId === leg.playerId && l.stat === leg.stat && l.gameId === leg.gameId
-  save([...legs.filter((l) => !same(l)), leg])
+/** A new side, book, or price replaces that market. A full slip rejects an entire addition. */
+export function mergedSlip(list: SlipLeg[], additions: SlipLeg[]) {
+  const merged = new Map(list.map((l) => [market(l), l]))
+  for (const l of additions) merged.set(market(l), l)
+  return [...merged.values()]
 }
 
 export function addLegs(add: SlipLeg[]) {
-  const ids = new Set(add.map((l) => l.id))
-  save([...legs.filter((l) => !ids.has(l.id)), ...add])
+  const next = mergedSlip(slip.get(), add)
+  if (next.length > MAX_LEGS) return false
+  slip.save(next)
+  return true
+}
+
+export function toggleLeg(leg: SlipLeg) {
+  const found = slip.get().find((l) => sameQuote(l, leg))
+  if (found) removeLeg(found.id)
+  else addLegs([leg])
 }
 
 export function removeLeg(id: string) {
-  save(legs.filter((l) => l.id !== id))
+  slip.save(slip.get().filter((l) => l.id !== id))
+}
+
+export function removeQuotes(legs: SlipLeg[]) {
+  slip.save(slip.get().filter((l) => !legs.some((other) => sameQuote(l, other))))
 }
 
 export function clearSlip() {
-  save([])
+  slip.save([])
 }
 
-export interface SlipQuote {
-  decimal: number | null // combined payout multiplier, null if any leg has no price
-  american: number | null
-  implied: number | null // the book's chance, 1 / decimal
-  model: number // model chance if the legs were independent
-  ev: number | null
-  sameGame: boolean // two legs from one game: the book prices that as a same-game parlay
+export function staleLeg(l: SlipLeg, now: number, version?: string) {
+  return !l.start || !(Date.parse(l.start) > now) || !l.version || l.version !== version
 }
 
-export function quote(list: SlipLeg[]): SlipQuote {
-  const model = list.reduce((a, l) => a * l.p, 1)
-  const priced = list.every((l) => l.price != null)
-  const decimal = list.length && priced ? list.reduce((a, l) => a * americanToDecimal(l.price as number), 1) : null
-  const american = decimal == null || decimal <= 1 ? null : decimalToAmerican(decimal)
-  const games = new Set(list.map((l) => l.gameId))
+/** Combined odds are estimates, and only have meaning for compatible, current quotes. */
+export function quote(list: SlipLeg[], now?: number, version?: string) {
+  const sameGame = new Set(list.map(match)).size < list.length
+  const mixedBooks = new Set(list.map((l) => bookName(l.book))).size > 1
+  const stale = now != null && list.some((l) => staleLeg(l, now, version))
+  const priced = list.length > 0 && list.every((l) => bookName(l.book) && validPrice(l.price) && l.p >= 0 && l.p <= 1)
+  const compatible = priced && !sameGame && !mixedBooks && !stale
+  const product = compatible ? list.reduce((a, l) => a * americanToDecimal(l.price!), 1) : null
+  const decimal = product && Number.isFinite(product) && product > 1 ? product : null
+  const model = decimal ? list.reduce((a, l) => a * l.p, 1) : null
   return {
-    decimal, american, implied: decimal ? 1 / decimal : null, model: list.length ? model : 0,
-    ev: decimal ? model * decimal - 1 : null, sameGame: games.size < list.length,
+    decimal, american: decimal ? decimalToAmerican(decimal) : null, implied: decimal ? 1 / decimal : null,
+    model, ev: decimal && model != null ? model * decimal - 1 : null, sameGame, mixedBooks, stale,
+  }
+}
+
+export function legFromPick(p: Pick): SlipLeg {
+  return {
+    id: p.id, league: p.league, gameId: p.game_id, player: p.player, playerId: p.player_id, stat: p.stat, label: p.label,
+    side: p.side, line: p.line, price: p.price, p: p.p, book: p.book, start: p.start,
   }
 }

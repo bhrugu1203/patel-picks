@@ -53,10 +53,12 @@ export const spread = (x: number | null | undefined): string =>
   x == null ? '—' : x === 0 ? 'PK' : x > 0 ? `+${x}` : `${MINUS}${Math.abs(x)}`
 
 const ET = 'America/New_York'
+const etClock = new Intl.DateTimeFormat('en-US', { timeZone: ET, hour: 'numeric', minute: '2-digit' })
+const etDate = new Intl.DateTimeFormat('sv-SE', { timeZone: ET })
 
 export function timeET(iso: string | null | undefined): string {
-  if (!iso) return ''
-  return new Date(iso).toLocaleTimeString('en-US', { timeZone: ET, hour: 'numeric', minute: '2-digit' })
+  const t = iso ? Date.parse(iso) : NaN
+  return Number.isFinite(t) ? etClock.format(t) : ''
 }
 
 export function dayLabel(day: string | null | undefined, today = todayET()): string {
@@ -77,11 +79,11 @@ export function longDate(day: string): string {
 }
 
 export function todayET(now = new Date()): string {
-  return now.toLocaleDateString('en-CA', { timeZone: ET })
+  return Number.isFinite(now.getTime()) ? etDate.format(now) : ''
 }
 
 export function ago(iso: string | null | undefined, now = Date.now()): string {
-  if (!iso) return ''
+  if (!iso || !Number.isFinite(Date.parse(iso))) return ''
   const s = Math.max(0, (now - new Date(iso).getTime()) / 1000)
   if (s < 90) return 'just now'
   if (s < 3600) return `${Math.round(s / 60)}m ago`
@@ -93,12 +95,6 @@ export const sideLabel = (side: string) => (side === 'over' ? 'Over' : side === 
 
 export const posNeg = (x: number | null | undefined) =>
   x == null || !Number.isFinite(x) || x === 0 ? '' : x > 0 ? 'text-pos' : 'text-neg'
-
-export const BOOK_ABBR: Record<string, string> = {
-  DraftKings: 'DK', FanDuel: 'FD', BetMGM: 'MGM', Caesars: 'CZR', BetRivers: 'BR', Fanatics: 'FAN', Kalshi: 'KAL',
-  draftkings: 'DK', fanduel: 'FD', betmgm: 'MGM', williamhill_us: 'CZR', betrivers: 'BR', fanatics: 'FAN',
-}
-export const bookAbbr = (b: string | null | undefined) => (b ? BOOK_ABBR[b] ?? b.slice(0, 3).toUpperCase() : '—')
 
 export const LEAGUE_NAME: Record<string, string> = {
   nfl: 'NFL', ncaaf: 'NCAAF', nba: 'NBA', wnba: 'WNBA', ncaab: 'NCAAB', mlb: 'MLB', nhl: 'NHL', mls: 'MLS',

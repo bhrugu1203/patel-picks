@@ -44,5 +44,5 @@ export default defineConfig({
     }),
   ],
   build: { chunkSizeWarningLimit: 900 },
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  test: { environment: 'node', include: ['src/**/*.test.{ts,tsx}'] },
 })

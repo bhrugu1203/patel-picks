@@ -1,10 +1,13 @@
-import { LogSpark, hitRate } from './edge'
+import { cx } from '../lib/styles'
+import { hitRate } from '../lib/markets'
+import { logKey } from '../lib/logs'
+import { LogSpark } from './edge'
 import { useData } from '../lib/data'
 import { MarketPill, FormBar } from './Market'
 import { evTone, fmtOdds, pct, signedPct, timeET } from '../lib/format'
 import { useSettings } from '../lib/settings'
 import type { Pick } from '../lib/types'
-import { cx, Empty, TeamBadge } from './ui'
+import { Empty, TeamBadge } from './ui'
 
 export function PickTable({ picks, logs, selected, onSelect, emptyText }: {
   logs?: Map<string, number[]>; picks: Pick[]; selected?: string | null; onSelect: (p: Pick) => void; emptyText?: string
@@ -16,7 +19,7 @@ export function PickTable({ picks, logs, selected, onSelect, emptyText }: {
     teams.set(`${g.league}|${g.home.id}`, g.home)
     teams.set(`${g.league}|${g.away.id}`, g.away)
   }
-  if (!picks.length) return <Empty title={emptyText ?? 'No picks match these filters.'}>Lower the minimum EV in Settings, or pick another sport or day.</Empty>
+  if (!picks.length) return <Empty title={emptyText ?? 'No picks match these filters.'}>Try another sport or game day. Prices may be unavailable until closer to game time.</Empty>
   return (
     <div className="overflow-x-auto">
       <table className="tbl props-table desk-table">
@@ -34,7 +37,7 @@ export function PickTable({ picks, logs, selected, onSelect, emptyText }: {
         <tbody>
           {picks.map((p) => {
             const t = teams.get(`${p.league}|${p.team_id}`) ?? { abbr: p.team.slice(0, 3).toUpperCase(), color: null }
-            const log = logs?.get(`${p.league}|${p.player_id}|${p.stat}`)
+            const log = logs?.get(logKey(p))
             const recent = hitRate(log, p.line, p.side)
             const fallback = p.hit_l10?.n ? (p.side === 'over' ? p.hit_l10.over : p.hit_l10.n - p.hit_l10.over) / p.hit_l10.n : null
             return (
@@ -43,7 +46,7 @@ export function PickTable({ picks, logs, selected, onSelect, emptyText }: {
                   <div className="flex items-center gap-3">
                     <TeamBadge team={t} size={34} />
                     <div className="min-w-0">
-                      <button className="block text-left font-semibold hover:underline" aria-pressed={selected === p.id}>{p.player}</button>
+                      <button className="block text-left font-semibold hover:underline" aria-pressed={selected === p.id} aria-label={`Inspect ${p.player} ${p.side} ${p.line} ${p.label}`}>{p.player}</button>
                       <span className="block text-[11px] text-muted">{p.league.toUpperCase()} · vs {p.opp.split(' ').at(-1)} · {timeET(p.start)}</span>
                     </div>
                   </div>

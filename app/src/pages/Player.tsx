@@ -1,10 +1,12 @@
-import { useMemo, useState } from 'react'
+import { cx } from '../lib/styles'
 import { Link, useParams, useSearchParams } from 'react-router'
 import { Distribution, LogBars } from '../components/charts'
-import { Book, Card, CardHead, cx, Empty, ErrorNote, Loading, PageHead, Stat, TeamBadge } from '../components/ui'
+import { Card, CardHead, Empty, ErrorNote, Loading, PageHead, Stat, TeamBadge } from '../components/ui'
 import { useData } from '../lib/data'
-import { dayLabel, fmtOdds, LEAGUE_NAME, num, pct, pts, timeET, todayET } from '../lib/format'
-import { devig } from '../lib/odds'
+import { dayLabel, evTone, fmtOdds, sideLabel, signedPct, LEAGUE_NAME, num, pct, pts, timeET, todayET } from '../lib/format'
+import { bookName, eligiblePick, gameKey, hitRate, noVigOver, offersFor, playerPath, recentValues, samePlayer, selectedOffer, upcoming, validPrice } from '../lib/markets'
+import { useNow } from '../lib/time'
+import type { Offer } from '../lib/types'
 import { useSettings } from '../lib/settings'
 
 export default function Player() {
@@ -13,10 +15,12 @@ export default function Player() {
   const s = useSettings()
   const file = useData(`props/${league}`)
   const slate = useData('slate')
-  const player = useMemo(() => file.data?.players.find((p) => p.player_id === pid), [file.data, pid])
+  const now = useNow()
+  const player = file.data?.players.find((p) => samePlayer(p, pid, league, sp.get('game')))
   const statKeys = player ? Object.keys(player.stats) : []
-  const [statSel, setStatSel] = useState<string | null>(null)
-  const stat = statSel ?? sp.get('stat') ?? statKeys.find((k) => player?.stats[k].offers.length) ?? statKeys[0]
+  const requested = sp.get('stat')
+  const stat = requested && statKeys.includes(requested)
+    ? requested : statKeys.find((k) => player && offersFor(player.stats[k].offers).length) ?? statKeys[0]
 
   if (file.error) return <ErrorNote error={file.error} />
   if (file.loading) return <div className="card"><Loading /></div>
@@ -25,34 +29,47 @@ export default function Player() {
   const sv = player.stats[stat]
   const tm = file.data?.team_meta[player.team_id]
   const gdate = file.data?.games.find((g) => g.game_id === player.game_id)?.date ?? null
-  const picks = (slate.data?.picks ?? []).filter((p) => p.player_id === pid && p.league === league)
-  const o = sv?.offers[0]
-  const nvOver = o?.over != null && o?.under != null ? devig([o.over, o.under])[0] : null
+  const game = gameKey(league, player.game_id)
+  const picks = (slate.data?.picks ?? []).filter((p) =>
+    p.player_id === pid && p.league === league && p.game_id === game && eligiblePick(p, now))
+  const offers = offersFor(sv?.offers ?? [])
+  const o = requested && requested !== stat ? undefined : selectedOffer(offers, sp)
+  const side = sp.get('side') === 'under' ? 'under' : sp.get('side') === 'over' ? 'over' : o?.side ?? 'over'
+  const nvOver = noVigOver(o)
+  const market = nvOver == null ? null : side === 'over' ? nvOver : 1 - nvOver
+  const chance = side === 'over' ? o?.p_over : o?.p_under
   const log = sv?.log ?? []
   const line = o?.line ?? null
-  const hits = (n: number) => {
-    const v = log.slice(-n).map((e) => e[2]).filter((x): x is number => x != null)
-    return line == null || !v.length ? null : `${v.filter((x) => x > line).length}/${v.length}`
+  const hits = line == null ? null : hitRate(recentValues(log), line, side)
+  const expired = !upcoming(gdate, now)
+  function select(x: Offer, direction: 'over' | 'under') {
+    const q = new URLSearchParams({ game, stat, book: x.book, line: String(x.line), side: direction })
+    if (validPrice(x[direction])) q.set('price', String(x[direction]))
+    setSp(q, { replace: true })
   }
 
   return (
     <>
       <PageHead
         title={player.name}
-        sub={<span className="inline-flex flex-wrap items-center gap-2">
+        sub={<span className="inline-flex items-center gap-2">
           <TeamBadge team={tm ? { abbr: tm.abbr, color: tm.color } : null} size={20} />
           {player.team}{player.pos ? ` · ${player.pos}` : ''} · vs {player.opp} · {dayLabel(gdate ? todayET(new Date(gdate)) : null)} {timeET(gdate)} · {LEAGUE_NAME[league]}
-          {player.status && <span className="text-warn">· {player.status}</span>}
+          {player.status && player.status !== 'Active' && <span className="text-warn">· {player.status}</span>}
         </span>}
         actions={<Link to="/props" className="btn">All props</Link>}
       />
+      {expired && <p role="status" className="card mb-3 px-4 py-3 text-[13px] text-muted">No upcoming start. Any prices below are historical.</p>}
+      {requested && !o && (sp.has('book') || requested !== stat) &&
+        <p role="status" className="card mb-3 px-4 py-3 text-[13px] text-muted">The selected quote is no longer on this board. Choose a current line below.</p>}
+      {!statKeys.length && <Card><Empty title="No projections for this game yet." /></Card>}
       {player.note && <p className="card mb-3 px-4 py-2.5 text-[12.5px] text-ink-2">{player.note}</p>}
 
-      <div className="mb-3 flex gap-1.5 overflow-x-auto pb-1">
+      <div className="mb-3 flex flex-wrap gap-1.5">
         {statKeys.map((k) => (
           <button key={k} className={cx('chip whitespace-nowrap', k === stat && 'chip-on')}
-            onClick={() => { setStatSel(k); setSp({ stat: k }, { replace: true }) }}>
-            {player.stats[k].label}{player.stats[k].offers[0] ? ` ${player.stats[k].offers[0].line}` : ''}
+            aria-pressed={k === stat} onClick={() => setSp({ game, stat: k }, { replace: true })}>
+            {player.stats[k].label}
           </button>
         ))}
       </div>
@@ -61,21 +78,21 @@ export default function Player() {
         <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_380px] [&>*]:min-w-0">
           <div className="grid gap-3">
             <Card>
-              <CardHead title={sv.label} sub={line != null ? `line ${line}` : 'no posted line'} />
+              <CardHead title={sv.label} sub={o ? `${bookName(o.book)} · ${sideLabel(side)} ${o.line} · ${fmtOdds(o[side], s.odds)}` : 'No selected quote'} />
               <div className="grid grid-cols-6 max-md:grid-cols-3 [&>*]:border-line max-md:[&>*:nth-child(-n+3)]:border-b [&>*:not(:last-child)]:border-r">
                 <Stat label="Projection" value={num(sv.proj)} />
                 <Stat label="Median" value={num(sv.median)} />
                 <Stat label="Last 5" value={num(sv.l5)} />
                 <Stat label="Last 10" value={num(sv.l10)} />
                 <Stat label="Season" value={num(sv.season)} />
-                <Stat label={`Over ${line ?? ''} L10`} value={hits(10) ?? '—'} />
+                <Stat label={`${sideLabel(side)} ${line ?? ''} L10`} value={hits ? `${hits.hit}/${hits.n}` : '—'} />
               </div>
             </Card>
             <Card>
               <CardHead title="Game log" sub={`last ${Math.min(log.length, 25)} games${line != null ? ' · dashed line = current line' : ''}`} />
-              <div className="px-2 py-3">{log.length ? <LogBars log={log.slice(-25)} line={line} height={200} /> : <Empty title="No game log yet." />}</div>
+              <div className="px-2 py-3">{log.length ? <LogBars log={log.slice(-25)} line={line} side={side} height={200} /> : <Empty title="No game log yet." />}</div>
             </Card>
-            {(sv.vs_opp || sv.vs_key || sv.def_rank != null || sv.tags?.length) && (
+            {(sv.vs_opp || sv.vs_key || sv.def_rank != null || !!sv.tags?.length) && (
               <Card>
                 <CardHead title="Matchup" />
                 <div className="grid gap-1.5 px-4 py-3 text-[12.5px] text-ink-2">
@@ -91,43 +108,52 @@ export default function Player() {
           <div className="grid gap-3">
             {o && sv.proj != null && sv.proj > 0 && o.p_model_raw != null && (
               <Card>
-                <CardHead title="Model distribution" sub="green = over the line" />
-                <div className="px-3 py-3"><Distribution proj={sv.proj} line={o.line} pOver={o.p_model_raw} side="over" height={150} /></div>
+                <CardHead title="Raw model distribution" sub={`Approximation · ${side} ${line}`} />
+                <div className="px-3 py-3"><Distribution proj={sv.proj} line={o.line} pOver={o.p_model_raw} side={side} height={150} /></div>
               </Card>
             )}
             <Card>
-              <CardHead title="Lines" sub="PA-licensed books in the feed" />
-              {sv.offers.length ? (
-                <table className="tbl">
-                  <thead><tr><th>Book</th><th>Line</th><th>Over</th><th>Under</th><th>Model over</th></tr></thead>
-                  <tbody>
-                    {sv.offers.map((x, i) => (
-                      <tr key={i}>
-                        <td><Book name={x.book} /></td>
-                        <td className="num">{x.line}{x.open_line != null && x.open_line !== x.line ? <small className="text-muted"> (opened {x.open_line})</small> : null}</td>
-                        <td className="num">{fmtOdds(x.over, s.odds)}</td>
-                        <td className="num">{fmtOdds(x.under, s.odds)}</td>
-                        <td className="num">{pct(x.p_over)}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
+              <CardHead title="Compare lines" sub="Select a price to inspect it" />
+              {offers.length ? (
+                <div className="overflow-x-auto">
+                  <table className="tbl book-comparison">
+                    <thead><tr><th>Book</th><th>Line</th><th>Over</th><th>Under</th></tr></thead>
+                    <tbody>
+                      {offers.map((x, i) => (
+                        <tr key={i} className={cx(x === o && 'bg-surface-3')}>
+                          <td className="text-[12px] font-medium">{bookName(x.book)}</td>
+                          <td className="num">{x.line}</td>
+                          {(['over', 'under'] as const).map((direction) => (
+                            <td key={direction}>
+                              <button className="num rounded-md border border-line px-2 py-1.5 hover:border-line-2 aria-pressed:bg-ink aria-pressed:text-bg disabled:opacity-50"
+                                disabled={!validPrice(x[direction])} aria-pressed={x === o && side === direction}
+                                aria-label={`${bookName(x.book)} ${direction} ${x.line} at ${fmtOdds(x[direction], s.odds)}`}
+                                onClick={() => select(x, direction)}>
+                                {fmtOdds(x[direction], s.odds)}
+                              </button>
+                            </td>
+                          ))}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               ) : <Empty title="No line posted yet." />}
-              {nvOver != null && o?.p_over != null && (
-                <p className="border-t border-line px-4 py-2.5 text-[12px] text-muted">
-                  Market no-vig over {pct(nvOver)} · model {pct(o.p_over)} · edge on the over <span className={o.p_over - nvOver > 0 ? 'text-pos' : 'text-neg'}>{pts(o.p_over - nvOver)}</span>
-                </p>
-              )}
+              {o && <div className="grid grid-cols-3 border-t border-line [&>*:not(:last-child)]:border-r [&>*]:border-line">
+                <Stat label={'Model ' + side} value={pct(chance)} />
+                <Stat label="No-vig" value={pct(market)} />
+                <Stat label="Edge (pp)" value={pts(market != null && chance != null ? chance - market : null)} />
+              </div>}
             </Card>
             {picks.length > 0 && (
               <Card>
-                <CardHead title="On today's board" />
+                <CardHead title="On the board" />
                 <ul className="divide-y divide-line">
                   {picks.map((p) => (
-                    <li key={p.id} className="flex items-center gap-2 px-4 py-2.5 text-[12.5px]">
+                    <li key={p.id}><Link to={playerPath(p)} className="flex items-center gap-2 px-4 py-2.5 text-[12.5px]">
                       <span>{p.side === 'over' ? 'Over' : 'Under'} {p.line} {p.label}</span>
-                      <span className="num ml-auto text-pos">{pct(p.ev)} EV</span>
-                    </li>
+                      <span className={cx('num ml-auto', evTone(p.ev))}>{signedPct(p.ev)} EV</span>
+                    </Link></li>
                   ))}
                 </ul>
               </Card>

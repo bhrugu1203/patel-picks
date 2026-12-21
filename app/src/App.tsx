@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { HashRouter, Route, Routes } from 'react-router'
 import { Shell } from './components/Shell'
 import { Loading } from './components/ui'
-import { DataProvider } from './lib/data'
+import { DataProvider } from './components/DataProvider'
 import Slate from './pages/Slate'
 
 const Props = lazy(() => import('./pages/Props'))

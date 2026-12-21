@@ -1,4 +1,4 @@
-import { useSyncExternalStore } from 'react'
+import { localStore } from './local'
 import type { OddsFormat } from './format'
 
 export interface Settings {
@@ -33,42 +33,26 @@ export const DEFAULTS: Settings = {
   league: 'all',
 }
 
-const KEY = 'pp.settings'
-const listeners = new Set<() => void>()
+const prefs = localStore<Settings>('pp.settings', DEFAULTS, (raw) => {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) throw new Error('Invalid preferences')
+  const value = { ...DEFAULTS, ...raw }
+  if (!(value.unitPct > 0 && value.unitPct <= 0.1)) value.unitPct = DEFAULTS.unitPct
+  if (!(value.bankroll > 0 && Number.isFinite(value.bankroll))) value.bankroll = DEFAULTS.bankroll
+  return value
+}, (s) => {
+  if (typeof document !== 'undefined') document.documentElement.dataset.theme = s.theme
+})
 
-function load(): Settings {
-  try {
-    return { ...DEFAULTS, ...JSON.parse(localStorage.getItem(KEY) || '{}') }
-  } catch {
-    return { ...DEFAULTS }
-  }
-}
-
-let current: Settings = typeof localStorage === 'undefined' ? { ...DEFAULTS } : load()
-
-export function getSettings(): Settings {
-  return current
-}
+export const getSettings = prefs.get
+export const useSettings = prefs.useValue
 
 export function setSettings(patch: Partial<Settings>): void {
-  current = { ...current, ...patch }
-  try {
-    localStorage.setItem(KEY, JSON.stringify(current))
-  } catch {
-    /* private mode: settings just don't persist */
+  const s = getSettings()
+  const next = { ...s, ...patch }
+  if (onBreak(s) && !(Date.parse(next.breakUntil ?? '') >= Date.parse(s.breakUntil!))) {
+    next.breakUntil = s.breakUntil
   }
-  if (patch.theme) document.documentElement.dataset.theme = patch.theme
-  listeners.forEach((l) => l())
-}
-
-export function useSettings(): Settings {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb)
-      return () => listeners.delete(cb)
-    },
-    () => current,
-  )
+  prefs.save(next)
 }
 
 export function onBreak(s: Settings, now = Date.now()): boolean {

@@ -1,15 +1,12 @@
+import { useSettings } from '../lib/settings'
 import {
   Area, AreaChart, Bar, BarChart, CartesianGrid, Cell, Line, LineChart, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis,
 } from 'recharts'
+import { tipStyle } from '../lib/styles'
 import { fitAlpha } from '../lib/parlayEngine'
 import { nbPmf } from '../lib/odds'
 import { fmtOdds } from '../lib/format'
 import type { LineMarket } from '../lib/types'
-
-const tipStyle = {
-  background: 'var(--surface)', border: '1px solid var(--border-2)', borderRadius: 8, fontSize: 12,
-  color: 'var(--text)',
-}
 
 /** Distribution of a count stat implied by the model: a negative binomial with the model's mean, its
  *  spread fitted so it reproduces the model's own over-chance at the posted line. */
@@ -73,6 +70,7 @@ export function LogBars({ log, line, side, height = 140 }: {
 
 /** Open -> now line history (step line) for a spread/total (points) or moneyline (price). */
 export function LineHistory({ m, kind, height = 120 }: { m: LineMarket; kind: 'spread' | 'total' | 'moneyline'; height?: number }) {
+  const { odds } = useSettings()
   const usePrice = kind === 'moneyline'
   const pts: { t: string; v: number }[] = []
   const val = (line: number | null, price: number | null) => (usePrice ? price : line)
@@ -82,7 +80,7 @@ export function LineHistory({ m, kind, height = 120 }: { m: LineMarket; kind: 's
   }
   for (const [t, l, p] of m.series) {
     const v = val(l, p)
-    if (v != null) pts.push({ t: new Date(t).toLocaleString('en-US', { month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }), v })
+    if (v != null) pts.push({ t: new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }), v })
   }
   if (pts.length < 2) return <p className="py-6 text-center text-[12px] text-muted">Not enough snapshots yet. History builds every 30 minutes.</p>
   return (
@@ -91,8 +89,8 @@ export function LineHistory({ m, kind, height = 120 }: { m: LineMarket; kind: 's
         <CartesianGrid vertical={false} />
         <XAxis dataKey="t" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={30} />
         <YAxis tickLine={false} axisLine={false} width={46} domain={['auto', 'auto']}
-          tickFormatter={(v) => (usePrice ? fmtOdds(v) : String(v))} />
-        <Tooltip contentStyle={tipStyle} formatter={(v) => [usePrice ? fmtOdds(Number(v)) : v, kind]} />
+          tickFormatter={(v) => (usePrice ? fmtOdds(v, odds) : String(v))} />
+        <Tooltip contentStyle={tipStyle} formatter={(v) => [usePrice ? fmtOdds(Number(v), odds) : v, kind]} />
         <Line type="stepAfter" dataKey="v" stroke="var(--brand)" strokeWidth={2} dot={{ r: 2.5, fill: 'var(--brand)' }} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
@@ -122,5 +120,3 @@ export function UnitsArea({ data, height = 200 }: { data: { x: string; u: number
     </ResponsiveContainer>
   )
 }
-
-export { tipStyle }

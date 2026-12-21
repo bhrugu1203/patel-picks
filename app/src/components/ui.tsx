@@ -1,13 +1,12 @@
+import { cx } from '../lib/styles'
+import { useBoard } from '../lib/data'
 import type { ReactNode } from 'react'
 import { Link } from 'react-router'
-import { bookAbbr, fmtOdds, LEAGUE_NAME } from '../lib/format'
+import { bookAbbr, bookName, playerPath } from '../lib/markets'
+import { fmtOdds, LEAGUE_NAME } from '../lib/format'
 import { useSettings } from '../lib/settings'
 import type { Pick, TeamRef } from '../lib/types'
 import { IInfo } from './icons'
-
-export function cx(...c: (string | false | null | undefined)[]) {
-  return c.filter(Boolean).join(' ')
-}
 
 export function PageHead({ title, sub, actions }: { title: string; sub?: ReactNode; actions?: ReactNode }) {
   return (
@@ -16,7 +15,7 @@ export function PageHead({ title, sub, actions }: { title: string; sub?: ReactNo
         <h1 className="text-[22px] font-semibold tracking-[-0.02em]">{title}</h1>
         {sub && <p className="mt-0.5 text-[13px] text-muted">{sub}</p>}
       </div>
-      {actions && <div className="ml-auto flex flex-wrap gap-2">{actions}</div>}
+      {actions && <div className="ml-auto flex min-w-0 max-w-full flex-wrap gap-2">{actions}</div>}
     </div>
   )
 }
@@ -30,7 +29,7 @@ export function CardHead({ title, sub, right }: { title: ReactNode; sub?: ReactN
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-line px-4 py-3">
       <h2 className="text-[14px] font-semibold tracking-[-0.02em]">{title}</h2>
       {sub && <span className="text-[12px] text-muted">{sub}</span>}
-      {right && <div className="ml-auto flex flex-wrap items-center gap-1.5">{right}</div>}
+      {right && <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center gap-1.5">{right}</div>}
     </div>
   )
 }
@@ -63,15 +62,15 @@ const GRADE_STYLE: Record<string, string> = {
 export function Grade({ g, big }: { g: string; big?: boolean }) {
   return (
     <span className={cx('inline-flex items-center rounded font-semibold', big ? 'px-2 py-0.5 text-[12px]' : 'px-1.5 py-px text-[11px]', GRADE_STYLE[g] ?? 'bg-surface-3 text-ink-2')}
-      title={g === '?' ? 'More than 6% away from the market. Edges that big lost money live: the market usually knows something.' : undefined}>
-      {big ? (g === '?' ? 'Check the news' : `Grade ${g}`) : g}
+      title={g === '?' ? 'Above 6% estimated EV. This group lost money in the live sample.' : undefined}>
+      {big ? (g === '?' ? 'Above cap' : `Grade ${g}`) : g}
     </span>
   )
 }
 
 export function Book({ name }: { name: string | null | undefined }) {
   return (
-    <span title={name ?? ''} className="rounded-[3px] bg-surface-3 px-1 py-px text-[9.5px] font-bold tracking-[0.02em] text-ink-2">
+    <span title={bookName(name)} className="rounded-[3px] bg-surface-3 px-1 py-px text-[9.5px] font-bold tracking-[0.02em] text-ink-2">
       {bookAbbr(name)}
     </span>
   )
@@ -101,9 +100,9 @@ export function Segmented<T extends string>({ value, options, onChange, classNam
   value: T; options: { value: T; label: ReactNode; count?: number; disabled?: boolean }[]; onChange: (v: T) => void; className?: string
 }) {
   return (
-    <div className={cx('flex w-max max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-surface p-[3px] [scrollbar-width:none]', className)} role="tablist">
+    <div className={cx('flex w-max max-w-full gap-1 overflow-x-auto rounded-lg border border-line bg-surface p-[3px] [scrollbar-width:none]', className)} role="group">
       {options.map((o) => (
-        <button key={o.value} role="tab" aria-selected={o.value === value} disabled={o.disabled}
+        <button key={o.value} aria-pressed={o.value === value} disabled={o.disabled}
           onClick={() => onChange(o.value)}
           className={cx('whitespace-nowrap rounded-md px-2.5 py-1 text-[12.5px] font-medium transition-colors disabled:opacity-40',
             o.value === value ? 'bg-surface-3 text-ink shadow-[inset_0_0_0_1px_var(--border-2)]' : 'text-ink-2 hover:text-ink')}>
@@ -135,9 +134,14 @@ export function Loading({ label = 'Loading' }: { label?: string }) {
 }
 
 export function ErrorNote({ error }: { error?: string }) {
+  const { retry, checking } = useBoard()
   return (
-    <div className="card border-warn/30 bg-warn-soft px-4 py-3 text-[12.5px] text-warn">
-      Could not load this data{error ? ` (${error})` : ''}. The last saved board will show again on the next refresh.
+    <div role="alert" className="card my-3 flex flex-wrap items-center gap-3 px-4 py-3 text-[13px]">
+      <div className="mr-auto">
+        <p className="font-medium">Some data couldn’t load</p>
+        {error && <p className="mt-0.5 text-xs text-muted">{error}</p>}
+      </div>
+      <button className="btn" disabled={checking} onClick={retry}>{checking ? 'Checking…' : 'Retry'}</button>
     </div>
   )
 }
@@ -152,8 +156,8 @@ export function Stat({ label, value, tone, sub }: { label: string; value: ReactN
   )
 }
 
-export function PlayerLink({ league, id, children }: { league: string; id: string; children: ReactNode }) {
-  return <Link className="hover:text-brand" to={`/player/${league}/${id}`} onClick={(e) => e.stopPropagation()}>{children}</Link>
+export function PlayerLink({ pick, children }: { pick: Pick; children: ReactNode }) {
+  return <Link className="hover:text-brand" to={playerPath(pick)} onClick={(e) => e.stopPropagation()}>{children}</Link>
 }
 
 export function Sparkline({ values, w = 88, h = 34 }: { values: number[]; w?: number; h?: number }) {

@@ -1,11 +1,8 @@
+import { winHome } from '../lib/markets'
 import { Link } from 'react-router'
 import { dayLabel, num, pct, spread, timeET } from '../lib/format'
 import type { Game } from '../lib/types'
 import { LeagueTag, TeamBadge } from './ui'
-
-export function winHome(g: Game): number | null {
-  return g.win.home_model ?? g.win.home_market
-}
 
 export function GameCard({ g }: { g: Game }) {
   const ph = winHome(g)
