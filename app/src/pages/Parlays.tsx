@@ -4,7 +4,7 @@ import { HitPill, SlipToggle } from '../components/edge'
 import { Card, CardHead, Empty, ErrorNote, Loading, PageHead, Segmented, TeamBadge } from '../components/ui'
 import { useBoard, useData, useProps } from '../lib/data'
 import { fmtOdds, LEAGUE_NAME, pct, posNeg, signedPct, timeET, units } from '../lib/format'
-import { bookName, gameKey, hitRate, playerPath } from '../lib/markets'
+import { bookName, gameKey, hitRate, playerPath, PROP_LEAGUES } from '../lib/markets'
 import { decimalToAmerican } from '../lib/odds'
 import { comboDecimal, comboEV, jointP, readSlate, type Leg, type ReadSlate } from '../lib/parlayEngine'
 import { DISPLAY_TIERS, displayTickets, ticketPool } from '../lib/parlayTiers'
@@ -13,7 +13,6 @@ import { addLegs, MAX_LEGS, mergedSlip, removeQuotes, sameQuote, type SlipLeg, u
 import { cx } from '../lib/styles'
 import { useNow } from '../lib/time'
 
-const LEAGUES = ['nba', 'nhl', 'nfl', 'mlb']
 const NAMES = ['Two legs', 'Three legs', 'Four legs', 'Four legs · price focus', 'Five legs', 'Six legs', 'Four legs · plus money']
 
 function toSlip(l: Leg, version?: string): SlipLeg {
@@ -24,7 +23,7 @@ function toSlip(l: Leg, version?: string): SlipLeg {
 }
 
 export default function Parlays() {
-  const files = useProps(LEAGUES)
+  const files = useProps(PROP_LEAGUES)
   const record = useData('record')
   const now = useNow()
   const [day, setDay] = useState<'today' | 'tomorrow'>('today')
@@ -53,7 +52,7 @@ export default function Parlays() {
         <Segmented value={day} onChange={setDay} options={[{ value: 'today', label: 'Today' }, { value: 'tomorrow', label: 'Tomorrow' }]} />
         <select className="input w-auto" value={sport} onChange={(e) => setSport(e.target.value)} aria-label="Sport">
           <option value="mix">All sports</option>
-          {LEAGUES.map((k) => <option key={k} value={k}>{LEAGUE_NAME[k]}</option>)}
+          {PROP_LEAGUES.map((k) => <option key={k} value={k}>{LEAGUE_NAME[k]}</option>)}
         </select>
         {!files.loading && <span className="num ml-auto text-xs text-muted">{games} eligible {games === 1 ? 'game' : 'games'} · ET</span>}
       </div>

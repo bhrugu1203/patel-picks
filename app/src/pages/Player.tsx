@@ -4,7 +4,7 @@ import { Distribution, LogBars } from '../components/charts'
 import { Card, CardHead, Empty, ErrorNote, Loading, PageHead, Stat, TeamBadge } from '../components/ui'
 import { useData } from '../lib/data'
 import { dayLabel, evTone, fmtOdds, sideLabel, signedPct, LEAGUE_NAME, num, pct, pts, timeET, todayET } from '../lib/format'
-import { bookName, eligiblePick, gameKey, hitRate, noVigOver, offersFor, playerPath, recentValues, samePlayer, selectedOffer, upcoming, validPrice } from '../lib/markets'
+import { bookName, eligiblePick, gameKey, hitRate, offersFor, playerPath, publishedEstimates, quoteStats, recentValues, samePlayer, selectedOffer, upcoming, validPrice } from '../lib/markets'
 import { useNow } from '../lib/time'
 import type { Offer } from '../lib/types'
 import { useSettings } from '../lib/settings'
@@ -31,13 +31,12 @@ export default function Player() {
   const gdate = file.data?.games.find((g) => g.game_id === player.game_id)?.date ?? null
   const game = gameKey(league, player.game_id)
   const picks = (slate.data?.picks ?? []).filter((p) =>
-    p.player_id === pid && p.league === league && p.game_id === game && eligiblePick(p, now))
+    p.player_id === pid && p.league === league && gameKey(p.league, p.game_id) === game && eligiblePick(p, now))
   const offers = offersFor(sv?.offers ?? [])
   const o = requested && requested !== stat ? undefined : selectedOffer(offers, sp)
   const side = sp.get('side') === 'under' ? 'under' : sp.get('side') === 'over' ? 'over' : o?.side ?? 'over'
-  const nvOver = noVigOver(o)
-  const market = nvOver == null ? null : side === 'over' ? nvOver : 1 - nvOver
-  const chance = side === 'over' ? o?.p_over : o?.p_under
+  const { p: chance, pNv: market, ev } = o ? quoteStats(publishedEstimates(slate.data), league, player, stat, o, side)
+    : { p: null, pNv: null, ev: null }
   const log = sv?.log ?? []
   const line = o?.line ?? null
   const hits = line == null ? null : hitRate(recentValues(log), line, side)
@@ -54,10 +53,9 @@ export default function Player() {
         title={player.name}
         sub={<span className="inline-flex items-center gap-2">
           <TeamBadge team={tm ? { abbr: tm.abbr, color: tm.color } : null} size={20} />
-          {player.team}{player.pos ? ` · ${player.pos}` : ''} · vs {player.opp} · {dayLabel(gdate ? todayET(new Date(gdate)) : null)} {timeET(gdate)} · {LEAGUE_NAME[league]}
+          {player.team}{player.pos ? ` · ${player.pos}` : ''} · vs {player.opp} · {dayLabel(gdate ? todayET(new Date(gdate)) : null)} {timeET(gdate)}{gdate && ' ET'} · {LEAGUE_NAME[league]}
           {player.status && player.status !== 'Active' && <span className="text-warn">· {player.status}</span>}
         </span>}
-        actions={<Link to="/props" className="btn">All props</Link>}
       />
       {expired && <p role="status" className="card mb-3 px-4 py-3 text-[13px] text-muted">No upcoming start. Any prices below are historical.</p>}
       {requested && !o && (sp.has('book') || requested !== stat) &&
@@ -65,28 +63,44 @@ export default function Player() {
       {!statKeys.length && <Card><Empty title="No projections for this game yet." /></Card>}
       {player.note && <p className="card mb-3 px-4 py-2.5 text-[12.5px] text-ink-2">{player.note}</p>}
 
-      <div className="mb-3 flex flex-wrap gap-1.5">
-        {statKeys.map((k) => (
-          <button key={k} className={cx('chip whitespace-nowrap', k === stat && 'chip-on')}
-            aria-pressed={k === stat} onClick={() => setSp({ game, stat: k }, { replace: true })}>
-            {player.stats[k].label}
-          </button>
-        ))}
+      <div className="mb-3 flex items-center gap-2">
+        {!!statKeys.length && <select className="input min-w-0 flex-1 sm:hidden" aria-label="Player stat" value={stat}
+          onChange={(event) => setSp({ game, stat: event.target.value }, { replace: true })}>
+          {statKeys.map((k) => <option key={k} value={k}>{player.stats[k].label}</option>)}
+        </select>}
+        <div className="hidden flex-wrap gap-1.5 sm:flex">
+          {statKeys.map((k) => (
+            <button key={k} className={cx('chip whitespace-nowrap', k === stat && 'chip-on')}
+              aria-pressed={k === stat} onClick={() => setSp({ game, stat: k }, { replace: true })}>
+              {player.stats[k].label}
+            </button>
+          ))}
+        </div>
+        <Link to="/props" className="btn ml-auto shrink-0">All props</Link>
       </div>
 
       {sv && (
         <div className="grid items-start gap-3 lg:grid-cols-[minmax(0,1fr)_380px] [&>*]:min-w-0">
           <div className="grid gap-3">
             <Card>
-              <CardHead title={sv.label} sub={o ? `${bookName(o.book)} · ${sideLabel(side)} ${o.line} · ${fmtOdds(o[side], s.odds)}` : 'No selected quote'} />
+              <CardHead title={sv.label} sub={o ? `${bookName(o.book)} · ${sideLabel(side)} ${o.line} · ${validPrice(o[side]) ? fmtOdds(o[side], s.odds) : 'No price'}` : 'No selected quote'} />
               <div className="grid grid-cols-6 max-md:grid-cols-3 [&>*]:border-line max-md:[&>*:nth-child(-n+3)]:border-b [&>*:not(:last-child)]:border-r">
                 <Stat label="Projection" value={num(sv.proj)} />
                 <Stat label="Median" value={num(sv.median)} />
                 <Stat label="Last 5" value={num(sv.l5)} />
                 <Stat label="Last 10" value={num(sv.l10)} />
                 <Stat label="Season" value={num(sv.season)} />
-                <Stat label={`${sideLabel(side)} ${line ?? ''} L10`} value={hits ? `${hits.hit}/${hits.n}` : '—'} />
+                <Stat label={line == null ? 'Hit rate L10' : `${sideLabel(side)} ${line} L10`} value={hits ? `${hits.hit}/${hits.n}` : '—'} />
               </div>
+              {o && <div className="grid grid-cols-4 border-t border-line bg-surface-2 [&>*:not(:last-child)]:border-r [&>*]:border-line max-sm:[&>*]:px-2 max-sm:[&>*]:py-2.5">
+                <Stat label="Model" value={pct(chance)} />
+                <Stat label="No-vig" value={pct(market)} />
+                <Stat label="Edge (pp)" value={pts(market != null && chance != null ? chance - market : null)} />
+                <Stat label="Est. EV" value={signedPct(ev)} tone={evTone(ev)} />
+              </div>}
+              {ev != null && ev > 0.06 && <p className="border-t border-line px-4 py-2.5 text-xs text-muted">
+                Above the 6% EV cap. Estimates in this range lost money in the live sample.
+              </p>}
             </Card>
             <Card>
               <CardHead title="Game log" sub={`last ${Math.min(log.length, 25)} games${line != null ? ' · dashed line = current line' : ''}`} />
@@ -106,14 +120,8 @@ export default function Player() {
           </div>
 
           <div className="grid gap-3">
-            {o && sv.proj != null && sv.proj > 0 && o.p_model_raw != null && (
-              <Card>
-                <CardHead title="Raw model distribution" sub={`Approximation · ${side} ${line}`} />
-                <div className="px-3 py-3"><Distribution proj={sv.proj} line={o.line} pOver={o.p_model_raw} side={side} height={150} /></div>
-              </Card>
-            )}
             <Card>
-              <CardHead title="Compare lines" sub="Select a price to inspect it" />
+              <CardHead title="Compare lines" sub={offers.some((x) => validPrice(x.over) || validPrice(x.under)) ? 'Select a price to inspect it' : undefined} />
               {offers.length ? (
                 <div className="overflow-x-auto">
                   <table className="tbl book-comparison">
@@ -139,12 +147,17 @@ export default function Player() {
                   </table>
                 </div>
               ) : <Empty title="No line posted yet." />}
-              {o && <div className="grid grid-cols-3 border-t border-line [&>*:not(:last-child)]:border-r [&>*]:border-line">
-                <Stat label={'Model ' + side} value={pct(chance)} />
-                <Stat label="No-vig" value={pct(market)} />
-                <Stat label="Edge (pp)" value={pts(market != null && chance != null ? chance - market : null)} />
+              {o && <div role="status" className="flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line px-3 py-2.5 text-xs">
+                <span className="text-ink-2">{bookName(o.book)} · {sideLabel(side)} {o.line}</span>
+                <span className={cx('num ml-auto', evTone(ev))}>{ev != null ? signedPct(ev) + ' EV' : 'EV unavailable'}</span>
               </div>}
             </Card>
+            {o && sv.proj != null && sv.proj > 0 && o.p_model_raw != null && (
+              <Card>
+                <CardHead title="Raw model distribution" sub={`Approximation · ${side} ${line}`} />
+                <div className="px-3 py-3"><Distribution proj={sv.proj} line={o.line} pOver={o.p_model_raw} side={side} height={150} /></div>
+              </Card>
+            )}
             {picks.length > 0 && (
               <Card>
                 <CardHead title="On the board" />

@@ -1,6 +1,5 @@
-import type { PropPlayer, Props as PropsFile } from './types'
-import { expectedValue } from './odds'
-import { hitRate, mainOffer, noVigOver, offersFor, recentValues, upcoming, validPrice } from './markets'
+import type { PropPlayer, Props as PropsFile, Slate } from './types'
+import { hitRate, mainOffer, noVigOver, offersFor, publishedEstimates, quoteStats, recentValues, upcoming } from './markets'
 
 export interface PropRow {
   key: string
@@ -24,8 +23,9 @@ export interface PropRow {
 }
 
 /** One row per player x stat (main line), on the side the model prefers. */
-export function propRows(files: PropsFile[], now: number, book?: string): PropRow[] {
+export function propRows(files: PropsFile[], now: number, book?: string, slate?: Slate): PropRow[] {
   const rows: PropRow[] = []
+  const index = publishedEstimates(slate)
   for (const f of files) {
     const dates = new Map(f.games.map((g) => [g.game_id, g.date]))
     for (const pl of f.players) {
@@ -38,14 +38,13 @@ export function propRows(files: PropsFile[], now: number, book?: string): PropRo
         const pOver = o.p_over
         const overEdge = nv == null ? pOver - 0.5 : pOver - nv
         const side = o.side ?? (overEdge >= 0 ? 'over' : 'under')
-        const p = side === 'over' ? pOver : o.p_under ?? 1 - pOver
-        const pNv = nv == null ? null : side === 'over' ? nv : 1 - nv
-        const price = side === 'over' ? o.over : o.under
+        const { p, pNv, ev } = quoteStats(index, f.league, pl, stat, o, side)
+        if (p == null || !Number.isFinite(p) || p < 0 || p > 1) continue
         const recent = recentValues(sv.log)
         rows.push({
           key: `${f.league}|${pl.player_id}|${pl.game_id}|${stat}`, league: f.league, pl, stat, label: sv.label, line: o.line,
           book: o.book, over: o.over, under: o.under, proj: sv.proj ?? null, l10: sv.l10 ?? null, side, p, pNv,
-          edge: pNv == null ? null : p - pNv, ev: nv != null && validPrice(price) ? expectedValue(p, price) : null,
+          edge: pNv == null ? null : p - pNv, ev,
           hitL10: hitRate(recent, o.line, side),
           start,
         })

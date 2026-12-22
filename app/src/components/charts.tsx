@@ -4,8 +4,9 @@ import {
 } from 'recharts'
 import { tipStyle } from '../lib/styles'
 import { fitAlpha } from '../lib/parlayEngine'
-import { nbPmf } from '../lib/odds'
-import { fmtOdds } from '../lib/format'
+import { validPrice } from '../lib/markets'
+import { impliedProb, nbPmf } from '../lib/odds'
+import { fmtOdds, pct } from '../lib/format'
 import type { LineMarket } from '../lib/types'
 
 /** Distribution of a count stat implied by the model: a negative binomial with the model's mean, its
@@ -50,13 +51,13 @@ export function LogBars({ log, line, side, height = 140 }: {
   const data = log.filter((e) => e[2] != null).map(([d, opp, v]) => ({ d: d.slice(5), opp, v: v as number }))
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: -18 }}>
+      <BarChart data={data} margin={{ top: 8, right: 4, bottom: 0, left: 2 }}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="d" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={16} />
-        <YAxis tickLine={false} axisLine={false} width={40} allowDecimals={false} />
+        <YAxis tickLine={false} axisLine={false} width="auto" allowDecimals={false} />
         <Tooltip cursor={{ fill: 'var(--surface-3)' }} contentStyle={tipStyle}
           formatter={(v) => [v, 'Result']} labelFormatter={(_l, p) => `${p?.[0]?.payload?.d ?? ''} vs ${p?.[0]?.payload?.opp ?? ''}`} />
-        {line != null && <ReferenceLine y={line} stroke="var(--text)" strokeDasharray="3 3" />}
+        {line != null && <ReferenceLine y={line} ifOverflow="extendDomain" stroke="var(--text)" strokeDasharray="3 3" />}
         <Bar dataKey="v" radius={[2, 2, 0, 0]} isAnimationActive={false}>
           {data.map((d, i) => {
             const hit = line == null ? false : side === 'under' ? d.v < line : d.v > line
@@ -68,29 +69,31 @@ export function LogBars({ log, line, side, height = 140 }: {
   )
 }
 
-/** Open -> now line history (step line) for a spread/total (points) or moneyline (price). */
+/** Plot moneylines on a continuous scale. A change from −101 to +101 is a small move. */
 export function LineHistory({ m, kind, height = 120 }: { m: LineMarket; kind: 'spread' | 'total' | 'moneyline'; height?: number }) {
   const { odds } = useSettings()
   const usePrice = kind === 'moneyline'
-  const pts: { t: string; v: number }[] = []
-  const val = (line: number | null, price: number | null) => (usePrice ? price : line)
-  if (m.open) {
-    const v = val(m.open.line, m.open.price)
-    if (v != null) pts.push({ t: 'Open', v })
+  const pts: { t: string; v: number; price: number | null }[] = []
+  function append(t: string, line: number | null, price: number | null) {
+    const v = usePrice ? (validPrice(price) ? impliedProb(price) : null) : line
+    if (v != null) pts.push({ t, v, price })
   }
-  for (const [t, l, p] of m.series) {
-    const v = val(l, p)
-    if (v != null) pts.push({ t: new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric', hour: 'numeric', minute: '2-digit' }), v })
+  if (m.open) append('Open', m.open.line, m.open.price)
+  for (const [t, line, price] of m.series) {
+    append(new Date(t).toLocaleString('en-US', { timeZone: 'America/New_York', month: 'numeric', day: 'numeric',
+      hour: 'numeric', minute: '2-digit' }), line, price)
   }
   if (pts.length < 2) return <p className="py-6 text-center text-[12px] text-muted">Not enough snapshots yet. History builds every 30 minutes.</p>
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <LineChart data={pts} margin={{ top: 8, right: 8, bottom: 0, left: -10 }}>
+      <LineChart data={pts} margin={{ top: 8, right: 8, bottom: 0, left: 2 }}>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="t" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={30} />
-        <YAxis tickLine={false} axisLine={false} width={46} domain={['auto', 'auto']}
-          tickFormatter={(v) => (usePrice ? fmtOdds(v, odds) : String(v))} />
-        <Tooltip contentStyle={tipStyle} formatter={(v) => [usePrice ? fmtOdds(Number(v), odds) : v, kind]} />
+        <YAxis tickLine={false} axisLine={false} width="auto" domain={['auto', 'auto']}
+          tickFormatter={(v) => usePrice ? pct(v) : String(v)} />
+        <Tooltip contentStyle={tipStyle} formatter={(v, _name, item) => [
+          usePrice ? fmtOdds(item.payload?.price, odds) + ' · ' + pct(Number(v)) : v, kind,
+        ]} />
         <Line type="stepAfter" dataKey="v" stroke="var(--brand)" strokeWidth={2} dot={{ r: 2.5, fill: 'var(--brand)' }} isAnimationActive={false} />
       </LineChart>
     </ResponsiveContainer>
@@ -103,7 +106,7 @@ export function UnitsArea({ data, height = 200 }: { data: { x: string; u: number
   const color = last >= 0 ? 'var(--pos)' : 'var(--neg)'
   return (
     <ResponsiveContainer width="100%" height={height}>
-      <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: -6 }}>
+      <AreaChart data={data} margin={{ top: 8, right: 8, bottom: 0, left: 2 }}>
         <defs>
           <linearGradient id="ua" x1="0" y1="0" x2="0" y2="1">
             <stop offset="0" stopColor={color} stopOpacity={0.25} />
@@ -112,7 +115,7 @@ export function UnitsArea({ data, height = 200 }: { data: { x: string; u: number
         </defs>
         <CartesianGrid vertical={false} />
         <XAxis dataKey="x" tickLine={false} axisLine={false} interval="preserveStartEnd" minTickGap={40} />
-        <YAxis tickLine={false} axisLine={false} width={50} tickFormatter={(v) => `${v}u`} />
+        <YAxis tickLine={false} axisLine={false} width="auto" tickFormatter={(v) => `${v}u`} />
         <ReferenceLine y={0} stroke="var(--border-2)" />
         <Tooltip contentStyle={tipStyle} formatter={(v) => [`${Number(v).toFixed(2)}u`, 'Cumulative']} />
         <Area type="monotone" dataKey="u" stroke={color} strokeWidth={2} fill="url(#ua)" isAnimationActive={false} />

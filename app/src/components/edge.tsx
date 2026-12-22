@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Link } from 'react-router'
 import { useBoard } from '../lib/data'
 import { useNow } from '../lib/time'
-import { bookAbbr, bookName, hitRate, validPrice } from '../lib/markets'
+import { bookAbbr, bookName, pickHitRate, validPrice } from '../lib/markets'
 import { FormBar, MarketPill } from './Market'
 import { evTone, fmtOdds, LEAGUE_NAME, pct, signedPct, timeET } from '../lib/format'
 import { useSettings } from '../lib/settings'
@@ -43,14 +43,16 @@ export function ConfMeter({ value }: { value: number | null }) {
 /** Mini game-log bars against the line: brighter bars cleared the line. */
 export function LogSpark({ values, line, side, w = 120, h = 34 }: { values: number[] | undefined; line: number; side: 'over' | 'under'; w?: number; h?: number }) {
   if (!values?.length) return <span className="block text-[10.5px] text-muted" style={{ width: w }}>no game log yet</span>
-  const mx = Math.max(line * 1.5, ...values, 1)
+  const mx = Math.max(line, ...values, 1)
+  const mn = Math.min(line, ...values, 0)
   const bw = w / values.length
-  const y = (v: number) => h - (v / mx) * (h - 2)
+  const y = (v: number) => 1 + (mx - v) / (mx - mn) * (h - 2)
+  const zero = y(0)
   return (
     <svg width={w} height={h} viewBox={`0 0 ${w} ${h}`} role="img" aria-label={`Last ${values.length} games: ${values.join(', ')}; line ${line}`}>
       {values.map((v, i) => {
         const good = side === 'over' ? v > line : v < line
-        return <rect key={i} x={i * bw + 1} y={y(v)} width={Math.max(bw - 2, 1)} height={Math.max(h - y(v), 1)} rx={1}
+        return <rect key={i} x={i * bw + 1} y={Math.min(y(v), zero)} width={Math.max(bw - 2, 1)} height={Math.max(Math.abs(zero - y(v)), 1)} rx={1}
           fill={good ? 'var(--text-2)' : 'var(--muted)'} fillOpacity={good ? 0.9 : 0.32} />
       })}
       <line x1={0} x2={w} y1={y(line)} y2={y(line)} stroke="var(--text-2)" strokeDasharray="3 2" strokeWidth={1} />
@@ -84,10 +86,7 @@ export function EdgeCard({ pick, log, selected, onSelect, teams }: {
   const { meta } = useBoard()
   const selectedLeg = { ...legFromPick(pick), version: meta?.generated }
   const active = slip.some((l) => sameQuote(l, selectedLeg))
-  const hr = hitRate(log, pick.line, pick.side)
-  const l10 = hr ?? (pick.hit_l10 && pick.hit_l10.n
-    ? { rate: (pick.side === 'over' ? pick.hit_l10.over : pick.hit_l10.n - pick.hit_l10.over) / pick.hit_l10.n, n: pick.hit_l10.n, hit: 0 }
-    : null)
+  const l10 = pickHitRate(pick, log)
   const t = teams.get(`${pick.league}|${pick.team_id}`) ?? { abbr: pick.team.slice(0, 3).toUpperCase(), color: null }
   const edge = pick.p_nv != null ? pick.p - pick.p_nv : null
   return (

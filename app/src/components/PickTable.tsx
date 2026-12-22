@@ -1,5 +1,5 @@
 import { cx } from '../lib/styles'
-import { hitRate } from '../lib/markets'
+import { pickHitRate } from '../lib/markets'
 import { logKey } from '../lib/logs'
 import { LogSpark } from './edge'
 import { useData } from '../lib/data'
@@ -38,8 +38,7 @@ export function PickTable({ picks, logs, selected, onSelect, emptyText }: {
           {picks.map((p) => {
             const t = teams.get(`${p.league}|${p.team_id}`) ?? { abbr: p.team.slice(0, 3).toUpperCase(), color: null }
             const log = logs?.get(logKey(p))
-            const recent = hitRate(log, p.line, p.side)
-            const fallback = p.hit_l10?.n ? (p.side === 'over' ? p.hit_l10.over : p.hit_l10.n - p.hit_l10.over) / p.hit_l10.n : null
+            const recent = pickHitRate(p, log)
             return (
               <tr key={p.id} className={cx('row-link', p.id === selected && 'row-sel')} onClick={() => onSelect(p)}>
                 <td>
@@ -56,7 +55,7 @@ export function PickTable({ picks, logs, selected, onSelect, emptyText }: {
                 <td className="num max-sm:hidden">{pct(p.p)}</td>
                 <td className="num text-muted max-md:hidden">{pct(p.p_nv)}</td>
                 {logs && <td className="max-sm:hidden"><div className="flex justify-end"><LogSpark values={log} line={p.line} side={p.side} w={74} h={28} /></div></td>}
-                <td><FormBar rate={recent?.rate ?? fallback} n={recent?.n ?? p.hit_l10?.n} /></td>
+                <td><FormBar rate={recent?.rate} n={recent?.n} /></td>
                 <td className={cx('num font-semibold', evTone(p.ev))}>{signedPct(p.ev)}</td>
               </tr>
             )

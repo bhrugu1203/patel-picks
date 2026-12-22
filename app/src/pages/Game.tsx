@@ -6,7 +6,7 @@ import { useNow } from '../lib/time'
 import { PickTable } from '../components/PickTable'
 import { Card, CardHead, Empty, ErrorNote, LeagueTag, Loading, PageHead, Stat, TeamBadge } from '../components/ui'
 import { useData } from '../lib/data'
-import { dayLabel, fmtOdds, LEAGUE_NAME, num, pct, signedPct, spread, timeET } from '../lib/format'
+import { dayLabel, fmtOdds, LEAGUE_NAME, num, pct, pts, signedPct, spread, timeET } from '../lib/format'
 import { useSettings } from '../lib/settings'
 import type { Game } from '../lib/types'
 
@@ -109,9 +109,9 @@ export default function GamePage() {
             <div className="grid gap-1 px-3 py-3">
               {(['spread', 'total', 'moneyline'] as const).map((k) => lm.markets[k] && (
                 <div key={k}>
-                  <h3 className="flex px-1 text-[12px] font-semibold capitalize text-ink-2">{k}
+                  <h3 className="flex px-1 text-[12px] font-semibold capitalize text-ink-2">{k === 'moneyline' ? 'Home implied probability' : k}
                     {lm.markets[k]!.move != null && lm.markets[k]!.move !== 0 && (
-                      <span className="num ml-auto font-normal text-muted">moved {k === 'moneyline' ? pct(lm.markets[k]!.move) : `${lm.markets[k]!.move! > 0 ? '+' : ''}${lm.markets[k]!.move}`}</span>
+                      <span className="num ml-auto font-normal text-muted">moved {k === 'moneyline' ? pts(lm.markets[k]!.move) + ' pp' : `${lm.markets[k]!.move! > 0 ? '+' : ''}${lm.markets[k]!.move}`}</span>
                     )}
                   </h3>
                   <LineHistory m={lm.markets[k]!} kind={k} height={100} />

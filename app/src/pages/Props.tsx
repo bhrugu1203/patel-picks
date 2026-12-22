@@ -5,23 +5,22 @@ import { useNavigate, useSearchParams } from 'react-router'
 import { Card, CardHead, Empty, ErrorNote, Loading, PageHead, Segmented, TeamBadge } from '../components/ui'
 import { useData, useProps } from '../lib/data'
 import { dayLabel, evTone, fmtOdds, LEAGUE_NAME, num, pct, pts, signedPct, timeET, todayET } from '../lib/format'
-import { bookName, playerPath } from '../lib/markets'
+import { bookName, playerPath, PROP_LEAGUES } from '../lib/markets'
 import { propRows, type PropRow } from '../lib/props'
 import { useNow } from '../lib/time'
 import { useSettings } from '../lib/settings'
-
-const PROP_LEAGUES = ['nba', 'nhl', 'nfl', 'mlb'] as const
 
 type Sort = 'edge' | 'ev' | 'p' | 'proj'
 
 export default function Props() {
   const s = useSettings()
   const meta = useData('meta')
+  const slate = useData('slate')
   const nav = useNavigate()
   const avail = PROP_LEAGUES.filter((l) => (meta.data?.leagues.find((x) => x.key === l)?.modeled ?? ['nba', 'nhl', 'nfl'].includes(l)))
   const [params, setParams] = useSearchParams()
   const positive = params.get('ev') === 'positive'
-  const league = avail.includes(s.league as 'nba') ? s.league : 'all'
+  const league = avail.some((league) => league === s.league) ? s.league : 'all'
   const files = useProps(league === 'all' ? avail : [league])
   const now = useNow()
   const [book, setBook] = useState('')
@@ -43,7 +42,7 @@ export default function Props() {
     return [...names].sort()
   }, [files.data])
   const activeBook = books.includes(book) ? book : ''
-  const all = useMemo(() => propRows(files.data, now, activeBook), [files.data, now, activeBook])
+  const all = useMemo(() => propRows(files.data, now, activeBook, slate.data), [files.data, now, activeBook, slate.data])
   const stats = useMemo(() => {
     const m = new Map<string, string>()
     for (const r of all) m.set(r.stat, r.label)

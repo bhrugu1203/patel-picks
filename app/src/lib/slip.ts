@@ -19,6 +19,7 @@ export interface SlipLeg {
   book: string
   start?: string | null
   version?: string
+  publishedEv?: number | null
 }
 
 export const MAX_LEGS = 12
@@ -82,15 +83,17 @@ export function quote(list: SlipLeg[], now?: number, version?: string) {
   const product = compatible ? list.reduce((a, l) => a * americanToDecimal(l.price!), 1) : null
   const decimal = product && Number.isFinite(product) && product > 1 ? product : null
   const model = decimal ? list.reduce((a, l) => a * l.p, 1) : null
+  const single = list.length === 1 ? list[0].publishedEv : null
+  const ev = decimal && model != null ? (single != null && Number.isFinite(single) ? single : model * decimal - 1) : null
   return {
     decimal, american: decimal ? decimalToAmerican(decimal) : null, implied: decimal ? 1 / decimal : null,
-    model, ev: decimal && model != null ? model * decimal - 1 : null, sameGame, mixedBooks, stale,
+    model, ev, sameGame, mixedBooks, stale,
   }
 }
 
 export function legFromPick(p: Pick): SlipLeg {
   return {
     id: p.id, league: p.league, gameId: p.game_id, player: p.player, playerId: p.player_id, stat: p.stat, label: p.label,
-    side: p.side, line: p.line, price: p.price, p: p.p, book: p.book, start: p.start,
+    side: p.side, line: p.line, price: p.price, p: p.p, book: p.book, start: p.start, publishedEv: p.ev,
   }
 }

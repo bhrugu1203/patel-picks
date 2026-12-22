@@ -116,7 +116,7 @@ export function useData<K extends Name>(name: K | null): Loaded<Files[K]> {
 }
 
 const EMPTY: Props[] = []
-export function useProps(leagues: string[]) {
+export function useProps(leagues: readonly string[]) {
   const group = useFiles(leagues.map((league) => `props/${league}` as const))
   return { ...group, data: group.data ?? EMPTY }
 }

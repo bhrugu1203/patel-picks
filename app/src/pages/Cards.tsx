@@ -20,7 +20,6 @@ export default function Cards() {
   const [kind, setKind] = useState<Kind>(sp.get('pick') ? 'pick' : 'top')
   const { meta } = useBoard()
   const [attempt, setAttempt] = useState(0)
-  const [render, setRender] = useState<{ key: string; url?: string }>()
   const ref = useRef<HTMLDivElement>(null)
   const now = useNow()
   const today = todayET(new Date(now))
@@ -31,7 +30,10 @@ export default function Cards() {
   const [w, h] = DIM[size]
 
   const source = kind === 'record' ? record : slate
-  const key = [meta?.generated, today, kind, size, attempt, kind === 'top' ? top.map((p) => p.id).join(',') : pick?.id].join('|')
+  const selection = [meta?.generated, today, kind, size, attempt, kind === 'top' ? top.map((p) => p.id).join(',') : kind === 'pick' ? pick?.id : ''].join('|')
+  // A retry can return the same timestamp. A → B → A may also revisit a revoked URL.
+  const key = useMemo(() => ({ selection, file: source.data }), [selection, source.data])
+  const [render, setRender] = useState<{ key: typeof key; url?: string }>()
   const png = render?.key === key ? render.url : undefined
   const filename = `patel-picks-${kind}-${size}-${today}.png`
 
@@ -101,7 +103,7 @@ export default function Cards() {
                   Choose another pick or switch to the record card.
                 </Empty> : (
                   <ScaledPreview w={w} h={h}>
-                    <div ref={ref} hidden={!!png} style={{ width: w, height: h }}>
+                    <div ref={ref} aria-hidden={!!png} style={{ width: w, height: h, display: png ? 'none' : undefined }}>
                       <ShareCard kind={kind} size={size} pick={pick} top={top} record={record.data} />
                     </div>
                     {png && <img src={png} width={w} height={h} alt={`${kind === 'record' ? 'Best-bet record' : kind === 'top' ? 'Top picks' : pick?.player} · ${w} by ${h} PNG preview`} />}

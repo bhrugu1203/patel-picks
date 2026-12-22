@@ -1,8 +1,8 @@
 import { cx } from '../lib/styles'
 import { PageBoundary } from './PageBoundary'
-import { type ReactNode, useEffect, useMemo, useRef, useState } from 'react'
-import { Link, NavLink, useLocation, useNavigate, useSearchParams } from 'react-router'
-import { playerPath, bookName, upcoming } from '../lib/markets'
+import { type ReactNode, useEffect, useState } from 'react'
+import { Link, NavLink, useLocation, useSearchParams } from 'react-router'
+import { Search } from './Search'
 import { useRestriction } from '../lib/limits'
 import { useStorageWarning } from '../lib/local'
 import { useNow } from '../lib/time'
@@ -11,7 +11,7 @@ import { useBoard, useData } from '../lib/data'
 import { ago, LEAGUE_NAME, timeET } from '../lib/format'
 import { onBreak, setSettings, useSettings } from '../lib/settings'
 import {
-  IChart, ICheck, IGrid, IImage, ILayers, IMoon, IPulse, ISearch, ISettings, IShield, ISun, IUser, IWallet, IX,
+  IChart, ICheck, IGrid, IImage, ILayers, IMoon, IPulse, ISettings, IShield, ISun, IUser, IWallet, IX,
 } from './icons'
 import { SlipDock } from './edge'
 
@@ -97,93 +97,6 @@ function Sidebar() {
   )
 }
 
-function Search() {
-  const slate = useData('slate')
-  const now = useNow()
-  const [q, setQ] = useState('')
-  const [open, setOpen] = useState(false)
-  const [index, setIndex] = useState(0)
-  const nav = useNavigate()
-  const ref = useRef<HTMLInputElement>(null)
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
-      if (!document.querySelector('dialog[open]') && (e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault()
-        ref.current?.focus()
-      }
-    }
-    addEventListener('keydown', onKey)
-    return () => removeEventListener('keydown', onKey)
-  }, [])
-  const results = useMemo(() => {
-    const s = q.trim().toLowerCase()
-    if (s.length < 2 || !slate.data) return []
-    const out: { key: string; label: string; sub: string; to: string }[] = []
-    const seen = new Set<string>()
-    for (const p of [...slate.data.picks, ...slate.data.likely]) {
-      const k = `${p.league}|${p.player_id}`
-      if (!bookName(p.book) || !upcoming(p.start, now) || seen.has(k) || !p.player.toLowerCase().includes(s)) continue
-      seen.add(k)
-      out.push({ key: k, label: p.player, sub: `${LEAGUE_NAME[p.league]} · ${p.team}`, to: playerPath(p) })
-    }
-    for (const g of slate.data.games) {
-      const names = `${g.home.name} ${g.away.name} ${g.home.abbr} ${g.away.abbr}`.toLowerCase()
-      if (!names.includes(s)) continue
-      out.push({ key: g.id, label: `${g.away.short ?? g.away.name} @ ${g.home.short ?? g.home.name}`, sub: `${LEAGUE_NAME[g.league]} · game`, to: `/game/${g.id}` })
-    }
-    return out.slice(0, 8)
-  }, [q, slate.data, now])
-  const expanded = open && q.trim().length >= 2
-  const active = results[index] ? index : 0
-  function choose(to: string) {
-    setQ('')
-    setOpen(false)
-    ref.current?.blur()
-    nav(to)
-  }
-  return (
-    <div className="relative ml-auto w-[300px] max-md:hidden">
-      <div className="flex items-center gap-2 rounded-md border border-line bg-surface px-2.5 text-[12.5px] text-muted focus-within:border-brand">
-        <ISearch width={14} height={14} />
-        <input ref={ref} role="combobox" aria-label="Search players and teams" aria-controls="search-results"
-          aria-expanded={expanded} aria-autocomplete="list"
-          aria-activedescendant={expanded && results.length ? 'search-option-' + active : undefined}
-          value={q} onChange={(e) => { setQ(e.target.value); setIndex(0); setOpen(true) }} onFocus={() => setOpen(true)}
-          onBlur={() => setOpen(false)} placeholder="Search players, teams"
-          className="h-8 min-w-0 flex-1 bg-transparent text-ink outline-none placeholder:text-muted"
-          onKeyDown={(e) => {
-            if (e.key === 'Escape') { setOpen(false); ref.current?.blur() }
-            if (!results.length) return
-            if (e.key === 'Enter' && expanded) choose(results[active].to)
-            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-              e.preventDefault()
-              const next = (active + (e.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length
-              setIndex(next)
-              document.getElementById('search-option-' + next)?.scrollIntoView({ block: 'nearest' })
-            }
-          }} />
-        <kbd className="rounded border border-line-2 px-1 text-[10.5px]">⌘K</kbd>
-      </div>
-      {expanded && (
-        <div id="search-results" role="listbox" aria-label="Matching players and games"
-          className="card absolute inset-x-0 top-10 z-30 max-h-[65dvh] overflow-y-auto">
-          {results.map((r, i) => (
-            <div key={r.key} id={'search-option-' + i} role="option" aria-selected={i === active}
-              onMouseDown={(e) => e.preventDefault()} onClick={() => choose(r.to)}
-              className="flex w-full cursor-pointer items-center justify-between gap-3 px-3 py-2 text-left hover:bg-surface-3 aria-selected:bg-surface-3">
-              <span className="truncate font-medium">{r.label}</span>
-              <span className="flex-none text-[11.5px] text-muted">{r.sub}</span>
-            </div>
-          ))}
-          {!results.length && <div role="option" aria-disabled="true" className="p-3 text-[13px] text-muted">
-            {slate.loading ? 'Loading the board…' : slate.error ? 'Board unavailable' : 'No matches on this board'}
-          </div>}
-        </div>
-      )}
-    </div>
-  )
-}
-
 function Topbar({ restricted }: { restricted: boolean }) {
   const s = useSettings()
   const loc = useLocation()
@@ -194,8 +107,8 @@ function Topbar({ restricted }: { restricted: boolean }) {
     <div className="flex items-center gap-3.5 px-7 py-2.5 max-md:px-4">
       <div className="lg:hidden"><Logo compact /></div>
       <div className="num text-[11px] uppercase tracking-[0.1em] text-muted max-lg:hidden">Workspace &nbsp; / &nbsp; <b className="font-semibold text-ink">{title}</b></div>
-      {!restricted && <Search />}
-      <button className={cx('btn h-8 w-8 p-0 max-md:ml-auto', restricted && 'ml-auto')} title="Toggle theme" aria-label="Toggle theme"
+      {!restricted && <Search key={loc.pathname} />}
+      <button className={cx('btn h-8 w-8 p-0', restricted && 'ml-auto')} title="Toggle theme" aria-label="Toggle theme"
         onClick={() => setSettings({ theme: s.theme === 'dark' ? 'light' : 'dark' })}>
         {s.theme === 'dark' ? <IMoon /> : <ISun />}
       </button>
@@ -351,10 +264,11 @@ export function Shell({ children }: { children: ReactNode }) {
   const title = TITLES[loc.pathname] ?? (loc.pathname.startsWith('/player/') ? 'Player analysis' : loc.pathname.startsWith('/game/') ? 'Game details' : 'Page not found')
   useEffect(() => { document.title = title + ' · Patel Picks Pro' }, [title])
   const allowed = ['/settings', '/bankroll', '/record', '/health'].includes(loc.pathname)
+  // Keep focus and scroll position when changing a quote, filter or stat on this page.
+  const showLimits = loc.pathname === '/settings' && new URLSearchParams(loc.search).get('section') === 'limits'
   useEffect(() => {
-    if (loc.search.includes('section=limits')) return
-    window.scrollTo(0, 0)
-  }, [loc.pathname, loc.search])
+    if (!showLimits) window.scrollTo(0, 0)
+  }, [loc.pathname, showLimits])
   return (
     <div className="flex min-h-screen">
       <Sidebar />

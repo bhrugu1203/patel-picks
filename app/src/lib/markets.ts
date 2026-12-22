@@ -1,5 +1,7 @@
-import { devig } from './odds'
-import type { Game, Offer, Pick, PropPlayer } from './types'
+import { devig, expectedValue } from './odds'
+import type { Game, Offer, Pick, PropPlayer, Slate } from './types'
+
+export const PROP_LEAGUES = ['nba', 'nhl', 'nfl', 'mlb'] as const
 
 // Feed keys checked against https://gamingcontrolboard.pa.gov/online-sports-wagering-licensed-operators
 // Do not guess a successor operator for a retired or ambiguous feed key.
@@ -13,7 +15,8 @@ const BOOKS = new Map([
 export const BOOK_NAMES = [...BOOKS.values()].map(([name]) => name)
 
 function operator(raw?: string | null) {
-  const key = raw?.toLowerCase().replace(/[\s_]/g, '')
+  if (typeof raw !== 'string') return undefined
+  const key = raw.toLowerCase().replace(/[\s_]/g, '')
   if (!key) return undefined
   return BOOKS.get(key === 'williamhillus' || key === 'caesarssportsbook' ? 'caesars' : key)
 }
@@ -42,6 +45,33 @@ export function offersFor(offers: Offer[], book?: string) {
 
 export function mainOffer(offers: Offer[]) {
   return offers.find((o) => validPrice(o.over) && validPrice(o.under)) ?? offers[0]
+}
+
+// The publisher separately rounds probabilities and EV. Recomputing from a rounded
+// probability can move the last displayed digit or cross a filter threshold.
+const estimateKey = (league: string, game: string, player: string, stat: string) =>
+  [gameKey(league, game), player, stat].join('|')
+
+export function publishedEstimates(slate?: Slate) {
+  const index = new Map<string, Pick[]>()
+  if (slate) for (const pick of [...slate.picks, ...slate.likely]) {
+    const key = estimateKey(pick.league, pick.game_id, pick.player_id, pick.stat)
+    if (!index.has(key)) index.set(key, [])
+    index.get(key)!.push(pick)
+  }
+  return index
+}
+
+export function quoteStats(index: ReturnType<typeof publishedEstimates>, league: string, player: PropPlayer, stat: string,
+  offer: Offer, side: 'over' | 'under') {
+  const over = noVigOver(offer)
+  const p = side === 'over' ? offer.p_over : offer.p_under
+  const price = offer[side]
+  const published = index.get(estimateKey(league, player.game_id, player.player_id, stat))?.find((pick) =>
+    pick.side === side && pick.p === p && validPrice(pick.price) && matchesOffer(offer, pick.book, pick.line, side, pick.price))
+  const pNv = over == null ? null : published?.p_nv ?? (side === 'over' ? over : 1 - over)
+  const ev = pNv != null && p != null && validPrice(price) ? published?.ev ?? expectedValue(p, price) : null
+  return { p, pNv, ev }
 }
 
 interface Selection {
@@ -83,6 +113,16 @@ export function hitRate(values: number[] | undefined, line: number, side: 'over'
   if (!values?.length) return null
   const hit = values.filter((value) => side === 'over' ? value > line : value < line).length
   return { hit, n: values.length, rate: hit / values.length }
+}
+
+// An aggregate over count alone cannot distinguish a push from a winning under.
+export function pickHitRate(pick: Pick, values?: number[]) {
+  const rate = hitRate(values, pick.line, pick.side)
+  if (rate) return rate
+  const recent = pick.hit_l10
+  if (!recent?.n || (pick.side === 'under' && Number.isInteger(pick.line))) return null
+  const hit = pick.side === 'over' ? recent.over : recent.n - recent.over
+  return { hit, n: recent.n, rate: hit / recent.n }
 }
 
 export function recentValues(log: [string, string | null, number | null][], n = 10) {
