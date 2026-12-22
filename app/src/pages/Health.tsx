@@ -39,7 +39,7 @@ export default function HealthPage() {
     <>
       <PageHead title="Model Health" sub={`Walk-forward tests use games held out of training. Report file dated ${h.updated?.slice(0, 10) ?? '—'}.`} />
       <div className="card mb-4 px-4 py-3 text-[12.5px] text-ink-2">
-        <b className="text-ink">Evidence standard</b> · A proven edge requires a lower Brier score than the market and an ROI confidence interval entirely above zero on held-out data. Estimates on the board can appear before a model passes this test.
+        <b className="text-ink">Evidence standard</b> · Promotion requires improved Brier score and log loss versus the market, positive closing value, and positive lower ROI bounds in both replay and forward tests at real pregame prices. Estimates on the board can appear before a model passes this test.
         {(Object.keys(VERDICT) as Verdict[]).map((v) => {
           const names = [...Object.entries(h.props).filter(([, x]) => x.verdict === v).map(([k]) => `${LEAGUE_NAME[k] ?? k} props`),
             ...Object.entries(h.games).filter(([, x]) => x.verdict === v).map(([k]) => label(k))]

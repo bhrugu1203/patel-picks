@@ -26,6 +26,7 @@ const NAV = [
   { group: 'Performance', items: [
     { to: '/record', label: 'Track Record', icon: ICheck },
     { to: '/bankroll', label: 'Bankroll', icon: IWallet },
+    { to: '/lab', label: 'Model Lab', icon: IChart },
     { to: '/health', label: 'Model Health', icon: IShield },
   ] },
   { group: 'Share', items: [
@@ -263,7 +264,7 @@ export function Shell({ children }: { children: ReactNode }) {
   const storageWarning = useStorageWarning()
   const title = TITLES[loc.pathname] ?? (loc.pathname.startsWith('/player/') ? 'Player analysis' : loc.pathname.startsWith('/game/') ? 'Game details' : 'Page not found')
   useEffect(() => { document.title = title + ' · Patel Picks Pro' }, [title])
-  const allowed = ['/settings', '/bankroll', '/record', '/health'].includes(loc.pathname)
+  const allowed = ['/settings', '/bankroll', '/record', '/health', '/lab'].includes(loc.pathname)
   // Keep focus and scroll position when changing a quote, filter or stat on this page.
   const showLimits = loc.pathname === '/settings' && new URLSearchParams(loc.search).get('section') === 'limits'
   useEffect(() => {

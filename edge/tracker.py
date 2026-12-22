@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import datetime as dt
 import json
+import math
 
 import pandas as pd
 
@@ -54,11 +55,18 @@ def record(boards: dict, priced: list[dict]):
     """Store new picks; refresh the latest line/price on open ones (becomes the closing number)."""
     con = _con()
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
-    def ins(x, src):
+    # The historical games table normally contains finals only. The refreshed
+    # slate carries the schedule for future games, including future parlay legs.
+    starts = {gid: start for lg in priced for gid, start in (lg.get("game_dates") or {}).items()}
+    upcoming = {gid for gid, start in starts.items()
+                if pd.to_datetime(start, utc=True, errors="coerce") > pd.Timestamp(now)}
+    def ins(x, src, pid=None):
+        if x["game_id"] not in upcoming:
+            return
         con.execute("""INSERT OR IGNORE INTO picks(pick_id, posted, league, game_id, player_id, player, team, opp,
                        stat, label, side, book, line, price, p, ev, conf, grade, src)
                        VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                    (_pid(x), now, x["league"], x["game_id"], x["player_id"], x["player"], x["team"], x["opp"],
+                    (pid or _pid(x), now, x["league"], x["game_id"], x["player_id"], x["player"], x["team"], x["opp"],
                      x["stat"], x["label"], x["side"], x["book"], x["line"], x.get("price"), x["p"], x.get("ev"),
                      x.get("conf"), grade_of(x.get("ev"), x["p"]), src))
     # every play shown on the site is logged the first time it appears, so the record covers them all
@@ -67,16 +75,22 @@ def record(boards: dict, priced: list[dict]):
     for x in boards.get("leans", []):
         ins(x, "lean")
     for x in boards.get("sheet", []):
+        if x["game_id"] not in upcoming:
+            continue
         ins(x, "best")
         con.execute("UPDATE picks SET src='best' WHERE pick_id=?", (_pid(x),))
     for pl in boards.get("parlays", []):
-        legs = [_pid(l) for l in pl["legs"]]
-        for l in pl["legs"]:  # legs must be graded too, even ones that came from the most-likely list
-            con.execute("""INSERT OR IGNORE INTO picks(pick_id, posted, league, game_id, player_id, player, team, opp,
-                           stat, label, side, book, line, price, p, ev, conf) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-                        (_pid(l), now, l["league"], l["game_id"], l["player_id"], l["player"], l["team"], l["opp"],
-                         l["stat"], l["label"], l["side"], l["book"], l["line"], l["price"], l["p"], l.get("ev"), l.get("conf")))
-        key = pl["name"] + "|" + ",".join(sorted(legs))
+        if not pl["legs"] or any(l["game_id"] not in upcoming for l in pl["legs"]):
+            continue
+        # Keep the original ticket identity but settle against its own exact quotes.
+        key = pl["name"] + "|" + ",".join(sorted(_pid(l) for l in pl["legs"]))
+        if con.execute("SELECT 1 FROM parlays WHERE parlay_id=?", (key,)).fetchone():
+            continue
+        legs = []
+        for leg in pl["legs"]:
+            pid = json.dumps([key, _pid(leg)])
+            ins(leg, "leg", pid)
+            legs.append(pid)
         con.execute("INSERT OR IGNORE INTO parlays(parlay_id, posted, name, legs, price, p, ev) VALUES(?,?,?,?,?,?,?)",
                     (key, now, pl["name"], json.dumps(legs), pl["price"], pl["p"], pl["ev"]))
     # closing number: keep overwriting while the game is still on the board
@@ -87,6 +101,8 @@ def record(boards: dict, priced: list[dict]):
                 for o in s["offers"]:
                     live[(p["game_id"], p["player_id"], stat, o["book"])] = o
     for row in con.execute("SELECT pick_id, game_id, player_id, stat, side, book FROM picks WHERE result IS NULL").fetchall():
+        if row[1] not in upcoming:
+            continue
         o = live.get((row[1], row[2], row[3], row[5]))
         if o and o.get(row[4]) is not None:
             con.execute("UPDATE picks SET close_line=?, close_price=? WHERE pick_id=?", (o["line"], o[row[4]], row[0]))
@@ -98,9 +114,6 @@ def grade():
     """Grade open picks whose games are final."""
     con = _con()
     open_ = pd.read_sql("SELECT * FROM picks WHERE result IS NULL", con)
-    if open_.empty:
-        con.close()
-        return
     finals = pd.read_sql(f"""SELECT game_id, league FROM games WHERE final=1 AND game_id IN
                              ({','.join('?' * open_['game_id'].nunique())})""", con, params=list(open_["game_id"].unique()))
     now = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
@@ -125,9 +138,10 @@ def grade():
                     profit = float(X.payout(r.price)) if won else -1.0
             con.execute("UPDATE picks SET actual=?, result=?, profit=?, graded=? WHERE pick_id=?",
                         (val, result, profit, now, r.pick_id))
+    con.commit()  # Singles must survive a damaged legacy ticket.
     # parlays: settle once every leg is graded (a void or push leg drops out at even odds)
     res = dict(con.execute("SELECT pick_id, result FROM picks").fetchall())
-    prices = dict(con.execute("SELECT pick_id, price FROM picks").fetchall())
+    prices = dict(con.execute("SELECT pick_id, price FROM picks WHERE src='leg'").fetchall())
     for pid, legs, price in con.execute("SELECT parlay_id, legs, price FROM parlays WHERE result IS NULL").fetchall():
         legs = json.loads(legs)
         rs = [res.get(l) for l in legs]
@@ -140,11 +154,14 @@ def grade():
             if not live_legs:
                 result, profit = "void", 0.0
             else:
-                dec = 1.0
-                for l in live_legs:
-                    p = prices[l]
-                    dec *= 1 + (p / 100 if p > 0 else 100 / -p)
-                result, profit = "win", dec - 1
+                result = "win"
+                if len(live_legs) == len(legs):
+                    # An older ticket may reference an unpriced lean. Use the posted payout.
+                    profit = float(X.payout(price)) if price and abs(price) >= 100 else None
+                elif all(prices.get(l) and abs(prices[l]) >= 100 for l in live_legs):
+                    profit = math.prod(1 + float(X.payout(prices[l])) for l in live_legs) - 1
+                else:
+                    profit = None  # cannot reconstruct reduced odds, exclude from ROI
         con.execute("UPDATE parlays SET result=?, profit=?, graded=? WHERE parlay_id=?", (result, profit, now, pid))
     con.commit()
     con.close()
@@ -156,7 +173,7 @@ def summary() -> dict:
     parl = pd.read_sql("SELECT * FROM parlays ORDER BY posted DESC", con)
     con.close()
     if not picks.empty and "src" in picks:
-        picks["src"] = picks["src"].fillna("best")
+        picks["src"] = picks["src"].fillna("leg")
     best = picks[picks["src"] == "best"] if not picks.empty else picks
     plays = picks[picks["src"].isin(["best", "play"]) & picks["price"].notna()] if not picks.empty else picks
     leans = picks[picks["src"] == "lean"] if not picks.empty else picks
@@ -200,7 +217,7 @@ def _rec(s: pd.DataFrame) -> dict:
            "units": round(units, 2), "roi": round(units / len(priced), 4) if len(priced) else None,
            "hit": round(w / (w + l), 4) if (w + l) else None}
     if "close_price" in s.columns:
-        c = s.dropna(subset=["close_price", "price"])
+        c = priced.dropna(subset=["close_price", "price"])
         if len(c):
             # beat the close when our price implies a lower chance than the closing price on the same line
             same = c[c["close_line"] == c["line"]]

@@ -4,6 +4,10 @@ All notable changes to Patel Picks Pro. Dates are US Eastern.
 
 ## [Unreleased]
 
+- Added NBA, NHL and NFL Model Lab comparisons with separate historical and forward results.
+- Separated ticket legs from singles, restricted recording to pregame schedules and tightened book matching. Each new posted parlay leg must have modeled EV above zero and at most 6% at the ticket book.
+- Required independent evidence before model promotion. No challenger qualified.
+
 ### Model audit (2026-12-01)
 
 Found from the live record (7,317 graded priced plays, Nov 10 - Dec 1) and a re-run of every backtest.

@@ -263,7 +263,7 @@ def test_novig_pair() -> None:
     [
         ({"n": 10, "assumed_prices": True}, "assumed"),
         ({"n": 10}, "insufficient"),
-        ({"n": 500, "bets": [{"min_ev": 0.02, "roi": 0.05, "roi_lo": 0.01}]}, "edge"),
+        ({"n": 500, "bets": [{"min_ev": 0.02, "roi": 0.05, "roi_lo": 0.01}]}, "promising"),
         ({"n": 500, "bets": [{"min_ev": 0.02, "roi": 0.05, "roi_lo": -0.01}]}, "promising"),
         ({"n": 500, "brier_market": 0.25, "brier_blend": 0.24}, "calibrated"),
         ({"n": 500}, "no_edge"),
@@ -351,7 +351,7 @@ def test_store_games_merge_and_lines() -> None:
 def test_health_and_record() -> None:
     h = site.build_health(_slate())
     assert {k: v["verdict"] for k, v in h["props"].items()} == {
-        "nba": "edge",
+        "nba": "promising",
         "nhl": "promising",
         "mlb": "calibrated",
         "nfl": "assumed",

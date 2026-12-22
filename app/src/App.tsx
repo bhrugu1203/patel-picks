@@ -13,6 +13,7 @@ const LinesPage = lazy(() => import('./pages/Lines'))
 const Parlays = lazy(() => import('./pages/Parlays'))
 const RecordPage = lazy(() => import('./pages/Record'))
 const Bankroll = lazy(() => import('./pages/Bankroll'))
+const ModelLab = lazy(() => import('./pages/ModelLab'))
 const HealthPage = lazy(() => import('./pages/Health'))
 const Cards = lazy(() => import('./pages/Cards'))
 const SettingsPage = lazy(() => import('./pages/Settings'))
@@ -34,6 +35,7 @@ export default function App() {
               <Route path="/parlays" element={<Parlays />} />
               <Route path="/record" element={<RecordPage />} />
               <Route path="/bankroll" element={<Bankroll />} />
+              <Route path="/lab" element={<ModelLab />} />
               <Route path="/health" element={<HealthPage />} />
               <Route path="/cards" element={<Cards />} />
               <Route path="/settings" element={<SettingsPage />} />

@@ -1,7 +1,10 @@
 import { createContext, useContext, useEffect, useState } from 'react'
 import type { Health, Lines, Meta, Props, RecordData, Slate } from './types'
 
+import type { LabReport } from './lab'
+
 type Files = {
+  lab: LabReport
   meta: Meta
   slate: Slate
   record: RecordData
@@ -22,6 +25,7 @@ function valid(name: Name, data: unknown): boolean {
   if (name === 'meta') return typeof d.generated === 'string' && Number.isFinite(Date.parse(d.generated)) && Array.isArray(d.leagues)
   if (name === 'slate') return ['games', 'picks', 'likely', 'game_edges'].every((k) => Array.isArray(d[k]))
   if (name === 'record') return !!d.overall && !!d.plays && Array.isArray(d.recent) && Array.isArray(d.by_day)
+  if (name === 'lab') return !!d.replay && !!d.forward && typeof d.version === 'string'
   if (name === 'health') return !!d.games && !!d.props
   if (name.startsWith('props/')) return d.league === name.slice(6) && Array.isArray(d.players) && Array.isArray(d.games)
   return true
@@ -29,7 +33,7 @@ function valid(name: Name, data: unknown): boolean {
 
 /** Bound both the connection and the body read. Only allow known static file paths. */
 export async function requestFile<K extends Name>(name: K, version?: string): Promise<Files[K]> {
-  if (!/^(meta|slate|record|health|lines|props\/(nba|nhl|mlb|nfl))$/.test(name)) throw new Error('Unsupported board')
+  if (!/^(meta|slate|record|health|lab|lines|props\/(nba|nhl|mlb|nfl))$/.test(name)) throw new Error('Unsupported board')
   const controller = new AbortController()
   const timer = setTimeout(() => controller.abort(), 15000)
   try {
