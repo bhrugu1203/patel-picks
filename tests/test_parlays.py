@@ -1,4 +1,4 @@
-"""Posted parlays: every leg within 0-6% EV (safest: not worse than -1%), and never a negative-EV ticket.
+"""Posted parlays: every leg within 0-6% EV, and never a negative-EV ticket.
 Run: python tests/test_parlays.py (or pytest)."""
 import pathlib
 import sys
@@ -25,6 +25,7 @@ def test_value_legs_capped_and_positive():
 
 
 def test_no_negative_ev_ticket():
+    assert I.parlays([], [leg(0, 0.71, -250), leg(1, 0.74, -250)], None) == []
     likely = [leg(0, 0.70, -250), leg(1, 0.70, -250)]  # each -2% EV
     assert I.parlays([], likely, None) == []
     likely = [leg(0, 0.72, -250), leg(1, 0.72, -250)]  # each +0.8%

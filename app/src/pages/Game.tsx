@@ -1,10 +1,12 @@
+import { cx } from '../lib/styles'
 import { Link, useNavigate, useParams } from 'react-router'
 import { LineHistory } from '../components/charts'
-import { winHome } from '../components/GameCard'
+import { winHome, playerPath, eligiblePick } from '../lib/markets'
+import { useNow } from '../lib/time'
 import { PickTable } from '../components/PickTable'
-import { Card, CardHead, cx, Empty, ErrorNote, LeagueTag, Loading, PageHead, Stat, TeamBadge } from '../components/ui'
+import { Card, CardHead, Empty, ErrorNote, LeagueTag, Loading, PageHead, Stat, TeamBadge } from '../components/ui'
 import { useData } from '../lib/data'
-import { dayLabel, fmtOdds, LEAGUE_NAME, num, pct, signedPct, spread, timeET } from '../lib/format'
+import { dayLabel, fmtOdds, LEAGUE_NAME, num, pct, pts, signedPct, spread, timeET } from '../lib/format'
 import { useSettings } from '../lib/settings'
 import type { Game } from '../lib/types'
 
@@ -17,6 +19,7 @@ export default function GamePage() {
   const { gid = '' } = useParams()
   const s = useSettings()
   const nav = useNavigate()
+  const now = useNow()
   const slate = useData('slate')
   const lines = useData('lines')
   const health = useData('health')
@@ -26,7 +29,7 @@ export default function GamePage() {
   if (!g) return <Card><Empty title="Game not found.">It may have dropped off the board. <Link className="text-brand" to="/games">All games</Link></Empty></Card>
   const ph = winHome(g)
   const lm = lines.data?.[g.id]
-  const picks = (slate.data?.picks ?? []).filter((p) => p.game_id === g.id)
+  const picks = (slate.data?.picks ?? []).filter((p) => p.game_id === g.id && eligiblePick(p, now))
   const v = (m: string) => health.data?.games[`${g.league}|${m}`]
 
   return (
@@ -106,9 +109,9 @@ export default function GamePage() {
             <div className="grid gap-1 px-3 py-3">
               {(['spread', 'total', 'moneyline'] as const).map((k) => lm.markets[k] && (
                 <div key={k}>
-                  <h3 className="flex px-1 text-[12px] font-semibold capitalize text-ink-2">{k}
+                  <h3 className="flex px-1 text-[12px] font-semibold capitalize text-ink-2">{k === 'moneyline' ? 'Home implied probability' : k}
                     {lm.markets[k]!.move != null && lm.markets[k]!.move !== 0 && (
-                      <span className="num ml-auto font-normal text-muted">moved {k === 'moneyline' ? pct(lm.markets[k]!.move) : `${lm.markets[k]!.move! > 0 ? '+' : ''}${lm.markets[k]!.move}`}</span>
+                      <span className="num ml-auto font-normal text-muted">moved {k === 'moneyline' ? pts(lm.markets[k]!.move) + ' pp' : `${lm.markets[k]!.move! > 0 ? '+' : ''}${lm.markets[k]!.move}`}</span>
                     )}
                   </h3>
                   <LineHistory m={lm.markets[k]!} kind={k} height={100} />
@@ -146,7 +149,7 @@ export default function GamePage() {
       {picks.length > 0 && (
         <Card className="mt-3">
           <CardHead title="Player props in this game" sub={`${picks.length} on the board`} />
-          <PickTable picks={picks} onSelect={(p) => nav(`/player/${p.league}/${p.player_id}?stat=${p.stat}`)} />
+          <PickTable picks={picks} onSelect={(p) => nav(playerPath(p))} />
         </Card>
       )}
       <p className="mt-3 text-[12px] text-muted">{LEAGUE_NAME[g.league]} lines from DraftKings via ESPN. Model figures are the v1 simulation.</p>

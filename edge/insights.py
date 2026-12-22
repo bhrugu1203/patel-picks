@@ -297,16 +297,15 @@ def parlays(picks: list[dict], likely: list[dict], prices: dict | None = None) -
     since legs can't be mixed across books, and the other books' prices are kept to compare."""
     out = []
 
-    def build(name, desc, pool, n, key, all_pos=False):
+    def build(name, desc, pool, n, key):
         pool = [x for x in pool if x.get("price") is not None]
         best = None
         for combo in itertools.combinations(pool[:20], n):
             if len({c["game_id"] for c in combo}) < n or len({c["player_id"] for c in combo}) < n:
                 continue
             quotes = price_at_books(list(combo), prices)
-            lo = 1.0 if all_pos else 0.99  # value: every leg +EV at the ticket's book; safest: not a losing bet
             quotes = [q for q in quotes
-                      if all(lo < c["p"] * decimal(px) <= 1 + PARLAY_MAX_LEG_EV for c, (_, px) in zip(combo, q["legs"]))]
+                      if all(1.0 < c["p"] * decimal(px) <= 1 + PARLAY_MAX_LEG_EV for c, (_, px) in zip(combo, q["legs"]))]
             if not quotes:  # no single book offers every leg
                 continue
             p = math.prod(c["p"] for c in combo)
@@ -333,11 +332,11 @@ def parlays(picks: list[dict], likely: list[dict], prices: dict | None = None) -
 
     value = sorted([x for x in picks if x.get("ev") is not None and 0 < x["ev"] <= PARLAY_MAX_LEG_EV],
                    key=lambda x: -x["ev"])
-    safe = sorted([x for x in likely if x.get("ev") is not None and -0.01 < x["ev"] <= PARLAY_MAX_LEG_EV
+    safe = sorted([x for x in likely if x.get("ev") is not None and 0 < x["ev"] <= PARLAY_MAX_LEG_EV
                    and x["price"] is not None], key=lambda x: -x["p"])
-    build("Safest 2-leg", "The two highest-probability legs from different games that aren't losing bets at their price.",
+    build("Safest 2-leg", "Two different games with positive modeled EV at one book.",
           safe, 2, lambda p, ev: p)
-    build("Value 2-leg", "Two of the strongest value plays (0-6% EV each).", value, 2, lambda p, ev: ev, True)
-    build("Value 3-leg", "Three value plays from different games.", value, 3, lambda p, ev: ev, True)
-    build("Longshot 4-leg", "Bigger payout, lower hit rate. Every leg is +EV on its own.", value, 4, lambda p, ev: ev, True)
+    build("Value 2-leg", "Two of the strongest value plays (0-6% EV each).", value, 2, lambda p, ev: ev)
+    build("Value 3-leg", "Three value plays from different games.", value, 3, lambda p, ev: ev)
+    build("Longshot 4-leg", "Bigger payout, lower hit rate. Every leg is +EV on its own.", value, 4, lambda p, ev: ev)
     return out

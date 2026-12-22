@@ -25,3 +25,44 @@ describe('slip quote', () => {
     expect(quote([]).decimal).toBeNull()
   })
 })
+
+import { addLegs, clearSlip, MAX_LEGS, mergedSlip, sameQuote, staleLeg } from './slip'
+
+describe('slip compatibility', () => {
+  const a = { ...leg('1', 110, 0.5, '123'), version: 'one', start: '2026-12-20T23:00:00Z' }
+  const other = leg('2', -130, 0.6, 'nba:123')
+  const b = { ...other, gameId: '456' }
+
+  it('does not imply a same-game payout even with two individual prices', () => {
+    expect(quote([a, other])).toMatchObject({ sameGame: true, decimal: null, ev: null, model: null })
+  })
+  it('distinguishes book aliases from mixed books', () => {
+    expect(quote([a, { ...b, book: 'draftkings' }]).decimal).not.toBeNull()
+    expect(quote([a, { ...b, book: 'FanDuel' }])).toMatchObject({ mixedBooks: true, ev: null, american: null })
+    expect(quote([{ ...a, book: 'Unknown' }]).decimal).toBeNull()
+    expect(quote([{ ...a, price: -9 }]).decimal).toBeNull()
+  })
+  it('uses the same market across pages and replaces both outdated prices and opposite picks', () => {
+    const updated = { ...a, gameId: 'nba:123', id: 'alternate' }
+    expect(sameQuote(a, updated)).toBe(true)
+    expect(sameQuote(a, { ...updated, price: 120 })).toBe(false)
+    const under = { ...updated, side: 'under' as const }
+    expect(mergedSlip([a, b], [updated, under])).toEqual([under, b])
+    expect(mergedSlip([a], [{ ...a, league: 'nfl' }])).toHaveLength(2)
+  })
+  it('withholds estimates for expired, legacy and superseded prices', () => {
+    const start = Date.parse(a.start)
+    expect(staleLeg(a, start - 1, 'one')).toBe(false)
+    expect(quote([a], start, 'one').decimal).toBeNull()
+    expect(quote([a], start - 1, 'two').decimal).toBeNull()
+    expect(quote([b], start - 1, 'one').decimal).toBeNull()
+  })
+  it('rejects one oversized addition as a whole', () => {
+    clearSlip()
+    const legs = Array.from({ length: MAX_LEGS }, (_, i) => leg(String(i), -110, 0.55))
+    expect(addLegs([...legs, other])).toBe(false)
+    expect(addLegs([other])).toBe(true)
+    expect(addLegs(legs)).toBe(false)
+    clearSlip()
+  })
+})

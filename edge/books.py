@@ -19,7 +19,7 @@ from .ingest import ROOT, _session, connect
 
 API = "https://api.the-odds-api.com/v4"
 SPORT = {"nfl": "americanfootball_nfl", "nba": "basketball_nba", "nhl": "icehockey_nhl", "mlb": "baseball_mlb"}
-BOOKS = "draftkings,fanduel,betmgm,williamhill_us,espnbet,betrivers,fanatics"
+BOOKS = "draftkings,fanduel,betmgm,williamhill_us,betrivers,fanatics"
 # Odds API market key -> model stat
 MARKETS = {
     "nfl": {"player_pass_yds": "pass_yds", "player_pass_attempts": "pass_att",
@@ -195,17 +195,24 @@ def attach(book: pd.DataFrame, roster: pd.DataFrame, slate_games: list[dict]) ->
     """Match book rows to ESPN player ids by normalized name within the game's two teams."""
     if book.empty:
         return book
-    name_to_game = {}
-    for g in slate_games:
-        for side in ("home_name", "away_name"):
-            name_to_game[norm_name(g[side])] = g["game_id"]
+    # The same team may appear twice in the lookahead, including once as a visitor.
+    # Resolve an event once, requiring both opponents and an unambiguous kickoff.
+    events = {}
+    for row in book.drop_duplicates("event").itertuples():
+        kickoff = pd.to_datetime(row.commence, utc=True, errors="coerce")
+        matches = [g["game_id"] for g in slate_games
+                   if norm_name(g["home_name"]) == norm_name(row.home)
+                   and norm_name(g["away_name"]) == norm_name(row.away)
+                   and abs(pd.to_datetime(g["date"], utc=True, errors="coerce") - kickoff) <= pd.Timedelta(hours=6)]
+        if len(matches) == 1:
+            events[row.event] = matches[0]
     book = book.copy()
-    book["game_id"] = book["home"].map(lambda x: name_to_game.get(norm_name(x)))
+    book["game_id"] = book["event"].map(events)
     teams = {g["game_id"]: {g["home_id"], g["away_id"]} for g in slate_games}
     roster = roster.assign(key=roster["name"].map(norm_name))
     ids = []
     for r in book.itertuples():
         cand = roster[(roster["key"] == norm_name(r.player)) & roster["team_id"].isin(teams.get(r.game_id, set()))]
-        ids.append(cand["player_id"].iloc[0] if len(cand) else None)
+        ids.append(cand["player_id"].iloc[0] if cand["player_id"].nunique() == 1 else None)
     book["player_id"] = ids
     return book.dropna(subset=["game_id", "player_id"])

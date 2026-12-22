@@ -1,5 +1,6 @@
+import { validPrice } from './markets'
 // Personal bet tracker: stored only in this browser (localStorage), with CSV import/export.
-import { useSyncExternalStore } from 'react'
+import { localStore } from './local'
 import { americanToDecimal, devig, impliedProb, profitUnits } from './odds'
 
 export type BetResult = 'pending' | 'win' | 'loss' | 'push' | 'void'
@@ -20,45 +21,20 @@ export interface Bet {
   source: 'pick' | 'manual' | 'csv'
 }
 
-const KEY = 'pp.bets'
-const listeners = new Set<() => void>()
-
-function load(): Bet[] {
-  try {
-    const v = JSON.parse(localStorage.getItem(KEY) || '[]')
-    return Array.isArray(v) ? v : []
-  } catch {
-    return []
+const log = localStore<Bet[]>('pp.bets', [], (rows) => {
+  if (!Array.isArray(rows) || !rows.every((row) => row && typeof row.date === 'string' &&
+      typeof row.id === 'string' && Number.isFinite(row.stake) && Number.isFinite(row.odds) && Math.abs(row.odds) >= 100)) {
+    throw new Error('Invalid bet log')
   }
-}
+  return rows
+})
 
-let bets: Bet[] = typeof localStorage === 'undefined' ? [] : load()
-
-function save(next: Bet[]) {
-  bets = next
-  try {
-    localStorage.setItem(KEY, JSON.stringify(bets))
-  } catch {
-    /* storage full or private mode */
-  }
-  listeners.forEach((l) => l())
-}
-
-export const getBets = () => bets
-export const addBet = (b: Omit<Bet, 'id'>) => save([{ ...b, id: crypto.randomUUID() }, ...bets])
-export const updateBet = (id: string, patch: Partial<Bet>) => save(bets.map((b) => (b.id === id ? { ...b, ...patch } : b)))
-export const removeBet = (id: string) => save(bets.filter((b) => b.id !== id))
-export const replaceBets = (next: Bet[]) => save(next)
-
-export function useBets(): Bet[] {
-  return useSyncExternalStore(
-    (cb) => {
-      listeners.add(cb)
-      return () => listeners.delete(cb)
-    },
-    () => bets,
-  )
-}
+export const getBets = log.get
+export const useBets = log.useValue
+export const addBet = (b: Omit<Bet, 'id'>) => log.save([{ ...b, id: crypto.randomUUID() }, ...getBets()])
+export const updateBet = (id: string, patch: Partial<Bet>) => log.save(getBets().map((b) => (b.id === id ? { ...b, ...patch } : b)))
+export const removeBet = (id: string) => log.save(getBets().filter((b) => b.id !== id))
+export const replaceBets = log.save
 
 /** CLV for one bet, as a share: price-based against the no-vig close when both closing sides are known,
  *  else against the raw closing implied probability. Null without a closing price. */
@@ -79,6 +55,7 @@ export interface BetStats {
   wins: number
   losses: number
   pushes: number
+  voids: number
   staked: number
   profit: number
   roi: number | null
@@ -94,7 +71,7 @@ export interface BetStats {
 
 export function betStats(list: Bet[]): BetStats {
   const settled = [...list].filter((b) => b.result !== 'pending').sort((a, b) => a.date.localeCompare(b.date))
-  let profit = 0, staked = 0, peak = 0, maxDd = 0, wins = 0, losses = 0, pushes = 0
+  let profit = 0, staked = 0, peak = 0, maxDd = 0, wins = 0, losses = 0, pushes = 0, voids = 0
   let runKind: 'W' | 'L' | null = null, runLen = 0, longestWin = 0, longestLoss = 0
   const equity: BetStats['equity'] = [{ i: 0, date: settled[0]?.date ?? '', units: 0 }]
   settled.forEach((b, i) => {
@@ -103,7 +80,8 @@ export function betStats(list: Bet[]): BetStats {
     if (b.result === 'win' || b.result === 'loss') staked += b.stake
     if (b.result === 'win') wins++
     else if (b.result === 'loss') losses++
-    else pushes++
+    else if (b.result === 'push') pushes++
+    else voids++
     peak = Math.max(peak, profit)
     maxDd = Math.max(maxDd, peak - profit)
     const k = b.result === 'win' ? 'W' : b.result === 'loss' ? 'L' : null
@@ -120,7 +98,7 @@ export function betStats(list: Bet[]): BetStats {
     n: list.length,
     settled: settled.length,
     pending: list.length - settled.length,
-    wins, losses, pushes, staked, profit,
+    wins, losses, pushes, voids, staked, profit,
     roi: staked ? profit / staked : null,
     winRate: wins + losses ? wins / (wins + losses) : null,
     avgClv: clvs.length ? clvs.reduce((a, b) => a + b, 0) / clvs.length : null,
@@ -133,9 +111,9 @@ export function betStats(list: Bet[]): BetStats {
 }
 
 /** Realised loss in units since `since` (yyyy-mm-dd), for loss limits. Positive number = units lost. */
-export function lossSince(list: Bet[], since: string): number {
+export function lossSince(list: Bet[], since: string, through?: string): number {
   const pl = list
-    .filter((b) => b.date >= since && b.result !== 'pending')
+    .filter((b) => b.date >= since && (!through || b.date <= through) && b.result !== 'pending')
     .reduce((s, b) => s + profitUnits(b.result as 'win' | 'loss' | 'push' | 'void', b.odds, b.stake), 0)
   return Math.max(0, -pl)
 }
@@ -145,66 +123,93 @@ const COLS: (keyof Bet)[] = ['date', 'league', 'desc', 'market', 'book', 'odds',
   'result', 'modelP']
 
 function esc(v: unknown): string {
-  const s = v == null ? '' : String(v)
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  let s = v == null ? '' : String(v)
+  // Keep user-entered text literal when exported into a spreadsheet.
+  if (typeof v === 'string' && /^[\t\r\n]|^\s*[=+\-@]/.test(s)) s = "'" + s
+  return /[",\r\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s
 }
 
 export function toCsv(list: Bet[]): string {
   return [COLS.join(','), ...list.map((b) => COLS.map((c) => esc(b[c])).join(','))].join('\n')
 }
 
-function parseLine(line: string): string[] {
-  const out: string[] = []
-  let cur = '', q = false
-  for (let i = 0; i < line.length; i++) {
-    const ch = line[i]
-    if (q) {
-      if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++ }
-      else if (ch === '"') q = false
-      else cur += ch
-    } else if (ch === '"') q = true
-    else if (ch === ',') { out.push(cur); cur = '' }
-    else cur += ch
+function csvRows(source: string) {
+  const rows: string[][] = []
+  let row: string[] = [], field = '', quoted = false
+  for (let i = 0; i < source.length; i++) {
+    const c = source[i]
+    if (quoted) {
+      if (c === '"' && source[i + 1] === '"') { field += '"'; i++ }
+      else if (c === '"') quoted = false
+      else field += c
+    } else if (c === '"' && field === '') quoted = true
+    else if (c === ',') { row.push(field); field = '' }
+    else if (c === '\n' || c === '\r') {
+      if (c === '\r' && source[i + 1] === '\n') i++
+      row.push(field)
+      if (row.some((x) => x.trim())) rows.push(row)
+      field = ''
+      row = []
+    } else field += c
   }
-  out.push(cur)
-  return out
+  if (quoted) rows.push([])
+  else if (row.length || field.trim()) rows.push([...row, field])
+  return rows
 }
 
-/** Parse a CSV with at least date, desc, odds, stake (and optionally the other columns). Bad rows are skipped. */
+export function calendarDate(value: string) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false
+  const date = new Date(value + 'T12:00:00Z')
+  return Number.isFinite(date.getTime()) && date.toISOString().startsWith(value + 'T')
+}
+
+export function numeric(value: string | undefined): number | null {
+  const text = value?.trim().replace(/^−/, '-')
+  if (!text || !/^[+-]?(?:\d+\.?\d*|\.\d+)$/.test(text)) return null
+  const n = Number(text)
+  return Number.isFinite(n) ? n : null
+}
+
+/** Require date, description, odds and stake. An invalid row never overwrites the current log. */
 export function fromCsv(text: string): { bets: Bet[]; skipped: number } {
-  const lines = text.split(/\r?\n/).filter((l) => l.trim())
-  if (!lines.length) return { bets: [], skipped: 0 }
-  const head = parseLine(lines[0]).map((h) => h.trim())
-  const idx = (k: string) => head.findIndex((h) => h.toLowerCase() === k.toLowerCase())
-  const numOrNull = (s: string | undefined) => (s == null || s.trim() === '' || Number.isNaN(Number(s)) ? null : Number(s))
+  const [head, ...rows] = csvRows(text.replace(/^\uFEFF/, ''))
+  if (!head) return { bets: [], skipped: 0 }
+  const columns = new Map(head.map((h, i) => [h.trim().toLowerCase(), i]))
   const out: Bet[] = []
   let skipped = 0
-  for (const l of lines.slice(1)) {
-    const f = parseLine(l)
-    const get = (k: string) => (idx(k) >= 0 ? f[idx(k)] : undefined)
-    const odds = numOrNull(get('odds')), stake = numOrNull(get('stake'))
-    const date = (get('date') || '').trim()
-    if (odds == null || Math.abs(odds) < 100 || stake == null || stake <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+  for (const row of rows) {
+    const get = (k: string) => (row[columns.get(k.toLowerCase()) ?? -1] ?? '').trim()
+    const literal = (k: string) => get(k).replace(/^'(?=\s*[=+\-@])/, '')
+    const odds = numeric(get('odds')), stake = numeric(get('stake'))
+    const date = get('date'), desc = literal('desc'), result = get('result').toLowerCase() || 'pending'
+    const closeOdds = numeric(get('closeOdds')), closeOppOdds = numeric(get('closeOppOdds')), modelP = numeric(get('modelP'))
+    if (!validPrice(odds) || stake == null || stake <= 0 || !Number.isFinite(profitUnits('win', odds, stake)) ||
+      !calendarDate(date) || !desc || !['win', 'loss', 'push', 'void', 'pending'].includes(result) ||
+      (get('closeOdds') && !validPrice(closeOdds)) || (get('closeOppOdds') && !validPrice(closeOppOdds)) ||
+      (get('modelP') && (modelP == null || modelP < 0 || modelP > 1))) {
       skipped++
       continue
     }
-    const r = (get('result') || 'pending').trim().toLowerCase()
     out.push({
-      id: crypto.randomUUID(),
-      date,
-      league: (get('league') || '').trim().toLowerCase(),
-      desc: (get('desc') || '').trim(),
-      market: (get('market') || '').trim(),
-      book: (get('book') || '').trim(),
-      odds, stake,
-      closeOdds: numOrNull(get('closeOdds')),
-      closeOppOdds: numOrNull(get('closeOppOdds')),
-      result: (['win', 'loss', 'push', 'void', 'pending'].includes(r) ? r : 'pending') as BetResult,
-      modelP: numOrNull(get('modelP')),
-      source: 'csv',
+      id: crypto.randomUUID(), date, league: literal('league').toLowerCase(), desc, market: literal('market'),
+      book: literal('book'), odds, stake, closeOdds, closeOppOdds, result: result as BetResult, modelP, source: 'csv',
     })
   }
   return { bets: out, skipped }
+}
+
+/** Match exports as a multiset. Importing the same backup twice cannot double the loss totals. */
+export function newEntries(incoming: Bet[], existing: Bet[]) {
+  const key = (b: Bet) => JSON.stringify(COLS.map((c) => b[c]))
+  const existingCounts = new Map<string, number>()
+  for (const b of existing) existingCounts.set(key(b), (existingCounts.get(key(b)) ?? 0) + 1)
+  return incoming.filter((b) => {
+    const k = key(b)
+    const count = existingCounts.get(k) ?? 0
+    if (count === 0) return true
+    existingCounts.set(k, count - 1)
+    return false
+  })
 }
 
 // ---------------------------------------------------------------- variance simulator
@@ -231,7 +236,7 @@ export function simulateVariance(nBets: number, p: number, odds: number, stake: 
   const checkpoints = Math.min(nBets, 100)
   const every = nBets / checkpoints
   const at: number[][] = Array.from({ length: checkpoints + 1 }, () => [])
-  let profitable = 0, worstDd = 0
+  let profitable = 0
   const dds: number[] = []
   for (let k = 0; k < paths; k++) {
     let u = 0, peak = 0, dd = 0, next = 1
@@ -244,10 +249,10 @@ export function simulateVariance(nBets: number, p: number, odds: number, stake: 
     }
     if (u > 0) profitable++
     dds.push(dd)
-    worstDd = Math.max(worstDd, dd)
   }
-  const q = (arr: number[], x: number) => {
-    const a = [...arr].sort((m, n) => m - n)
+  // All five percentiles use the same sorted sample at each checkpoint.
+  for (const values of [...at, dds]) values.sort((a, b) => a - b)
+  const q = (a: number[], x: number) => {
     return a[Math.min(a.length - 1, Math.max(0, Math.floor(x * (a.length - 1))))]
   }
   const bands: SimBands[] = at.map((arr, i) => ({

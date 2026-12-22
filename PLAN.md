@@ -339,6 +339,25 @@ Every job logs to the `pipeline_runs` table and the Actions log; failures post t
 
 ## 12a. Model audit and owner's priorities (December 1, 2026)
 
+### December 22 follow-up
+
+On a copy of the December 21 release, 69 unlabeled rows belonged to tickets. Separating them and catching up grading produced 549–532, −29.72 units (−2.75%), despite beating the recorded close 56.89% of the time. Historical parlays returned −10.61% on priced decisions. Safest pairs returned +17.57%, value pairs −1.98%, triples −23.89% and four-leg tickets −28.91%. Legacy shared leg quotes limit reconstruction, especially after voids. The stricter parlay filter has no verified forward return.
+
+The existing pregame backtest at 2% minimum modeled EV gave NBA +2.55% (95% interval −2.34 to +7.20%), NHL −4.09% (−10.31 to +2.04%) and NFL +9.65% with assumed prices. The NFL result cannot establish profitability.
+
+Model Lab v1 replays December 2–21 UTC, holding the posted side fixed. Training uses only earlier days with grades available before the forecast day. Box scores use a 24-hour availability proxy. Historical lineup arrival times are incomplete. Each row below gives flat-stake ROI on that model's selections above 0% and through 6% EV. Eligible counts precede that filter.
+
+| League | Eligible | Posted bets | Posted ROI | Side calibration | Workload | Boost | Ensemble |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| NBA | 591 | 554 | +4.00% | +15.94% | +16.50% | +2.25% | +9.56% |
+| NHL | 196 | 138 | +15.05% | +7.91% | +3.66% | +12.00% | +9.37% |
+| NFL | 193 | 155 | −4.73% | −7.41% | −7.49% | −4.73% | −3.92% |
+
+Different volumes matter. NBA workload earned 23.92 units on 145 vs 22.17 on 554. Its paired gain per eligible quote was 0.30 percentage points (game-day bootstrap 95% interval −6.31 to +7.44). No challenger reliably improved returns. Only 162 NFL quotes had matched opposite prices. Market Brier was 0.24696 vs posted 0.24798, where lower is better. Limited NFL history left boosting at baseline.
+
+Prioritize collecting two-sided prices and verified closing timestamps, then test workload and side calibration on fresh data before adding lineup, rest or matchup features. Manual promotion requires versioned 2–6% evidence, at least 300 replay and 300 forward bets with positive lower ROI bounds, improvements in Brier and log loss, and positive average CLV over at least 300 observations. The exploratory table cannot qualify a model.
+
+
 **The honest position:** no part of the model is proven to beat the market live yet. The live record lost
 296.5 units over 7,317 graded priced plays (Nov 10 - Dec 1). The changes below remove the clearest leaks.
 They are judged on the live record's two halves and on a backtest without hindsight.

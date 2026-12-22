@@ -16,6 +16,7 @@ import pandas as pd
 
 from . import books, data as D, ingest, insights as I, lock as L_, players as P, pricing as X, teams as T
 from .ingest import ROOT
+from pp.gate import passes
 
 warnings.filterwarnings("ignore")
 ET = ZoneInfo("America/New_York")
@@ -250,12 +251,7 @@ def proven_thresholds() -> dict:
         return out
     rep = json.loads(f.read_text())
     for lg, v in (rep.get("props") or {}).items():
-        if v.get("assumed_prices"):  # tested on made-up -110 prices: proves nothing
-            out[lg] = None
-            continue
-        rows = v.get("bets_pregame_only") or []
-        ok = [r["min_ev"] for r in rows if r.get("roi_lo") is not None and r["roi_lo"] > 0]
-        out[lg] = min(ok) if ok else None
+        out[lg] = 0.02 if passes(v) else None
     return out
 
 
@@ -335,8 +331,11 @@ def price(state: dict, refresh_lines: bool = True, book_rows: pd.DataFrame | Non
             o, u = s[s["seq"] == 0], s[s["seq"] == 1]
             if o.empty:
                 continue
+            # Never devig prices from two different lines or market names.
+            u = u[(u["market"] == o["market"].iloc[0]) & (u["line_close"] == o["line_close"].iloc[0])]
             offers.setdefault((g["game_id"], pid, stat), []).append({
                 "book": "DraftKings", "line": float(o["line_close"].iloc[0]),
+                "observed": min(str(o["updated"].iloc[0]), str(u["updated"].iloc[0])) if len(u) else None,
                 "open_line": float(o["line_open"].iloc[0]) if o["line_open"].notna().iloc[0] else None,
                 "over": o["price_close"].iloc[0] if o["price_close"].notna().iloc[0] else None,
                 "under": u["price_close"].iloc[0] if len(u) and u["price_close"].notna().iloc[0] else None})
@@ -345,8 +344,11 @@ def price(state: dict, refresh_lines: bool = True, book_rows: pd.DataFrame | Non
                             proj[["player_id", "name", "team_id"]].drop_duplicates()])
         b = books.attach(book_rows, roster, state["slate"])
         for (gid, pid, stat, book, line), s in b.groupby(["game_id", "player_id", "stat", "book", "line"]):
+            if book not in books.BOOKS.split(","):
+                continue
             ov, un = s[s["side"] == "over"]["price"], s[s["side"] == "under"]["price"]
             entry = {"book": book.replace("williamhill_us", "caesars"), "line": float(line),
+                     "observed": s["pulled"].min(),
                      "over": float(ov.iloc[0]) if len(ov) else None, "under": float(un.iloc[0]) if len(un) else None}
             lst = offers.setdefault((gid, pid, stat), [])
             if book == "draftkings":  # real DK price replaces the ESPN copy when it's missing a price

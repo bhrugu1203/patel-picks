@@ -2,7 +2,7 @@ import { lazy, Suspense } from 'react'
 import { HashRouter, Route, Routes } from 'react-router'
 import { Shell } from './components/Shell'
 import { Loading } from './components/ui'
-import { DataProvider } from './lib/data'
+import { DataProvider } from './components/DataProvider'
 import Slate from './pages/Slate'
 
 const Props = lazy(() => import('./pages/Props'))
@@ -13,6 +13,7 @@ const LinesPage = lazy(() => import('./pages/Lines'))
 const Parlays = lazy(() => import('./pages/Parlays'))
 const RecordPage = lazy(() => import('./pages/Record'))
 const Bankroll = lazy(() => import('./pages/Bankroll'))
+const ModelLab = lazy(() => import('./pages/ModelLab'))
 const HealthPage = lazy(() => import('./pages/Health'))
 const Cards = lazy(() => import('./pages/Cards'))
 const SettingsPage = lazy(() => import('./pages/Settings'))
@@ -34,6 +35,7 @@ export default function App() {
               <Route path="/parlays" element={<Parlays />} />
               <Route path="/record" element={<RecordPage />} />
               <Route path="/bankroll" element={<Bankroll />} />
+              <Route path="/lab" element={<ModelLab />} />
               <Route path="/health" element={<HealthPage />} />
               <Route path="/cards" element={<Cards />} />
               <Route path="/settings" element={<SettingsPage />} />

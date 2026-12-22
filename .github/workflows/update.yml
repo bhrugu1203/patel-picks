@@ -87,6 +87,28 @@ jobs:
       - name: Publish site data
         run: python -m pp publish --legacy web --out app/public/data
 
+      # This optional step consumes only local frozen predictions. No external prices.
+      - name: Restore shadow forecasts
+        continue-on-error: true
+        uses: actions/cache/restore@v4
+        with:
+          path: data/shadow.json
+          key: lab-v1-${{ github.run_id }}
+          restore-keys: lab-v1-
+
+      - name: Compare NBA, NHL and NFL challengers
+        id: lab
+        continue-on-error: true
+        run: python -m edge.lab --capture web/slate.json
+
+      - name: Save shadow forecasts
+        continue-on-error: true
+        if: steps.lab.outcome == 'success'
+        uses: actions/cache/save@v4
+        with:
+          path: data/shadow.json
+          key: lab-v1-${{ github.run_id }}
+
       - name: Build the site
         working-directory: app
         run: |

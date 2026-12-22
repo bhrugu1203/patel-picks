@@ -35,6 +35,7 @@ from zoneinfo import ZoneInfo
 from pp.core.devig import multiplicative
 from pp.core.odds import american_to_prob
 from pp.data.store import Store, utcnow
+from pp.gate import passes
 from pp.log import get as get_logger
 
 log = get_logger("pp.publish")
@@ -637,13 +638,13 @@ def verdict(entry: Json) -> tuple[str, str]:
     roi, lo = b2.get("roi"), b2.get("roi_lo")
     bm, bb = entry.get("brier_market"), entry.get("brier_blend")
     better = bm is not None and bb is not None and bb < bm
-    if roi is not None and roi > 0 and lo is not None and lo > 0:
+    if passes(entry) and better and roi is not None and roi > 0 and lo is not None and lo > 0:
         return "edge", "Profitable out of sample, and the confidence interval stays above zero."
     if roi is not None and roi > 0:
-        return "promising", "Profitable out of sample, but the confidence interval still includes losing."
+        return "promising", "Positive historical ROI. Full forward validation has not passed."
     if better:
         return "calibrated", "Slightly sharper than the market, but bets at its edges lost money."
-    return "no_edge", "Does not beat the market out of sample. Not used for picks."
+    return "no_edge", "No demonstrated edge over the market."
 
 
 def build_health(slate: Json) -> Json:

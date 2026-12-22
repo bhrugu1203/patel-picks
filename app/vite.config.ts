@@ -17,8 +17,8 @@ export default defineConfig({
         name: 'Patel Picks Pro',
         short_name: 'Patel Picks',
         description: 'Free sports betting analytics: projections, market comparison and an honest track record.',
-        theme_color: '#0a0b0d',
-        background_color: '#0a0b0d',
+        theme_color: '#09090B',
+        background_color: '#09090B',
         display: 'standalone',
         start_url: './',
         scope: './',
@@ -44,5 +44,5 @@ export default defineConfig({
     }),
   ],
   build: { chunkSizeWarningLimit: 900 },
-  test: { environment: 'node', include: ['src/**/*.test.ts'] },
+  test: { environment: 'node', include: ['src/**/*.test.{ts,tsx}'] },
 })

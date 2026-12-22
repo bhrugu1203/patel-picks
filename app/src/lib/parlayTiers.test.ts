@@ -63,3 +63,33 @@ describe('parlay safety rules', () => {
     expect(buildTier(TIERS[1], weak, [], null)).toEqual([]) // SOLID needs +EV legs
   })
 })
+
+import { displayTickets, ticketPool } from './parlayTiers'
+
+describe('displayed sportsbook tickets', () => {
+  const fixtures = Array.from({ length: 5 }, (_, i) => leg(i, 0.035, -180))
+  const display = (list: Leg[]) => displayTickets(ticketPool(list, 'tomorrow', 'mix', now), TIERS, null)
+  it('suppresses a mixed-book ticket even if its product EV looks good', () => {
+    expect(display([fixtures[0], { ...fixtures[1], book: 'FanDuel' }]).flat()).toHaveLength(0)
+  })
+  it('never uses multiple prices from the same game', () => {
+    expect(display(fixtures.map((l) => ({ ...l, gameId: 'same' }))).flat()).toHaveLength(0)
+    expect(display(fixtures).map((s) => s.length)).toEqual([2, 3, 4])
+  })
+  it('rejects unsupported books, invalid prices, zero, unknown, negative and excessive EV', () => {
+    const invalid = [
+      { ...fixtures[0], book: 'Unverified' }, { ...fixtures[0], price: 0 }, { ...fixtures[0], price: null },
+      { ...fixtures[0], ev: null }, leg(30, 0, -110), leg(31, -0.005, -110), leg(32, 0.061, -110),
+      { ...fixtures[0], p: 0.2 }, { ...fixtures[0], venue: 'kalshi' as const },
+    ]
+    expect(ticketPool(invalid, 'tomorrow', 'mix', now)).toEqual([])
+  })
+  it('uses the Eastern date, including after midnight UTC and on DST weekends', () => {
+    const today = new Date('2026-11-01T05:59:00Z')
+    const late = { ...fixtures[0], gameDate: new Date('2026-11-02T04:30:00Z') }
+    const tomorrow = { ...fixtures[1], gameDate: new Date('2026-11-02T05:01:00Z') }
+    const imminent = { ...fixtures[2], gameDate: new Date(today.getTime() + 600000) }
+    expect(ticketPool([late, tomorrow, imminent], 'today', 'mix', today)).toEqual([late])
+    expect(ticketPool([late, tomorrow], 'tomorrow', 'mix', today)).toEqual([tomorrow])
+  })
+})

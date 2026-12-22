@@ -19,9 +19,12 @@ def main():
     today = dt.date.today()
     try:
         ingest.backfill(LEAGUES, today - dt.timedelta(days=3), today)
-        tracker.grade()
     except Exception as e:  # a bad scoreboard response should not stop the board
         print("results update failed:", e, flush=True)
+    try:
+        tracker.grade()
+    except Exception as e:
+        print("grading failed:", e, flush=True)
     try:
         ingest.refresh_rosters(LEAGUES)  # signings, releases and trades
     except Exception as e:

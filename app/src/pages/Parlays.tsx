@@ -1,159 +1,142 @@
 import { useMemo, useState } from 'react'
 import { Link } from 'react-router'
-import { PickGate } from '../components/Shell'
-import { Book, Card, CardHead, cx, Empty, Loading, PageHead, Segmented, TeamBadge } from '../components/ui'
-import { useData, useProps } from '../lib/data'
+import { HitPill, SlipToggle } from '../components/edge'
+import { Card, CardHead, Empty, ErrorNote, Loading, PageHead, Segmented, TeamBadge } from '../components/ui'
+import { useBoard, useData, useProps } from '../lib/data'
+import { fmtOdds, LEAGUE_NAME, pct, posNeg, signedPct, timeET, units } from '../lib/format'
+import { bookName, gameKey, hitRate, playerPath, PROP_LEAGUES } from '../lib/markets'
 import { decimalToAmerican } from '../lib/odds'
-import { fmtOdds, pct, signedPct, timeET, units } from '../lib/format'
-import { buildSet, comboDecimal, comboEV, jointP, KTIERS, kalshiLegs, readSlate, TIERS, type Leg, type Tier } from '../lib/parlayEngine'
-import { buildRisky, KALSHI_RISKY, RISKY_TIERS } from '../lib/parlayTiers'
+import { comboDecimal, comboEV, jointP, readSlate, type Leg, type ReadSlate } from '../lib/parlayEngine'
+import { DISPLAY_TIERS, displayTickets, ticketPool } from '../lib/parlayTiers'
 import { useSettings } from '../lib/settings'
-import { addLegs, removeLeg, type SlipLeg, useSlip } from '../lib/slip'
-import { HitPill, hitRate, LogSpark, SlipToggle } from '../components/edge'
+import { addLegs, MAX_LEGS, mergedSlip, removeQuotes, sameQuote, type SlipLeg, useSlip } from '../lib/slip'
+import { cx } from '../lib/styles'
+import { useNow } from '../lib/time'
 
-const toSlip = (l: Leg): SlipLeg => ({
-  id: l.id, league: l.league, gameId: l.gameId, player: l.player, playerId: l.playerId, stat: l.stat, label: l.label,
-  side: l.side, line: l.line, price: l.price, p: l.p, book: l.book,
-})
+const NAMES = ['Two legs', 'Three legs', 'Four legs', 'Four legs · price focus', 'Five legs', 'Six legs', 'Four legs · plus money']
 
-function recent(logs: Record<string, Record<string, number>> | undefined, l: Leg): number[] {
-  const m = logs?.[`${l.playerId}|${l.stat}`]
-  return m ? Object.entries(m).sort(([a], [b]) => a.localeCompare(b)).slice(-10).map(([, v]) => v) : []
+function toSlip(l: Leg, version?: string): SlipLeg {
+  return {
+    id: l.id, league: l.league, gameId: l.gameId, player: l.player, playerId: l.playerId, stat: l.stat, label: l.label,
+    side: l.side, line: l.line, price: l.price, p: l.p, book: l.book, start: l.gameDate?.toISOString(), version,
+  }
 }
 
-const LEAGUES = ['nba', 'nhl', 'nfl']
-
 export default function Parlays() {
-  const s = useSettings()
-  const files = useProps(LEAGUES)
-  const kalshi = useData('kalshi')
+  const files = useProps(PROP_LEAGUES)
   const record = useData('record')
-  const [venue, setVenue] = useState<'books' | 'kalshi'>('books')
+  const now = useNow()
   const [day, setDay] = useState<'today' | 'tomorrow'>('today')
-  const [sport, setSport] = useState<'mix' | 'nba'>('mix')
-
-  const slate = useMemo(() => (files.data.length ? readSlate({ leagues: files.data, boards: {} }) : null), [files.data])
-  const { sets, risky } = useMemo(() => {
-    const none = { sets: [] as { tier: Tier; legs: Leg[] }[], risky: [] as { tier: Tier; legs: Leg[] }[] }
-    if (!slate) return none
-    const now = new Date()
-    const isK = venue === 'kalshi'
-    if (isK && !kalshi.data) return none
-    const legs = isK ? kalshiLegs(slate, kalshi.data!.markets, kalshi.data!.calibration) : slate.legs.filter((l) => l.price != null)
-    const std = isK ? KTIERS : TIERS
-    const riskyTiers = isK ? KALSHI_RISKY : RISKY_TIERS
-    const a = buildSet(legs, day, sport, now, std, slate.corr)
-    const b = buildRisky(legs, day, sport, now, riskyTiers, slate.corr, a)
-    return { sets: a.map((l, i) => ({ tier: std[i], legs: l })), risky: b.map((l, i) => ({ tier: riskyTiers[i], legs: l })) }
-  }, [slate, kalshi.data, venue, day, sport])
+  const [sport, setSport] = useState('mix')
+  const slate = useMemo(() => readSlate({ leagues: files.data, boards: {} }), [files.data])
+  const pool = useMemo(() => ticketPool(slate.legs, day, sport, new Date(now)), [slate, now, day, sport])
+  const tickets = useMemo(() => displayTickets(pool, DISPLAY_TIERS, slate.corr)
+    .map((legs, i) => ({ name: NAMES[i], legs })).filter((t) => t.legs.length > 0), [pool, slate.corr])
+  const games = new Set(pool.map((l) => gameKey(l.league, l.gameId))).size
   const pr = record.data?.parlays
-  const byName = Object.entries(record.data?.parlays_by_name ?? {}).filter(([, r]) => (r.wins ?? 0) + (r.losses ?? 0) > 0)
+  const byName = Object.entries(record.data?.parlays_by_name ?? {})
+    .filter(([, r]) => (r.wins ?? 0) + (r.losses ?? 0) > 0)
+    .sort(([a], [b]) => a.localeCompare(b))
 
   return (
     <>
-      <PageHead title="Parlay Builder" sub="Correlation-aware parlays built from the model's props. The joint chance accounts for legs that move together." />
-      <div className="mb-3 flex flex-wrap items-center gap-2">
-        <Segmented value={venue} onChange={setVenue} options={[{ value: 'books', label: 'Sportsbooks' }, { value: 'kalshi', label: 'Kalshi' }]} />
+      <PageHead title="Parlay Builder" sub="One sportsbook per ticket. Each leg must be in a different game and show positive estimated EV of 6% or less." />
+      {pr && <Link to="/record" className="desk-strip">
+        <span className="font-medium text-ink">Posted parlays</span>
+        <span>Record <b>{pr.wins ?? 0}–{pr.losses ?? 0}</b></span>
+        <span>Units <b className={posNeg(pr.units)}>{units(pr.units)}</b></span>
+        <span>ROI <b className={posNeg(pr.roi)}>{signedPct(pr.roi)}</b></span>
+        <span>Hit rate <b>{pct(pr.hit)}</b></span>
+      </Link>}
+      <div className="mb-4 flex flex-wrap items-center gap-2">
         <Segmented value={day} onChange={setDay} options={[{ value: 'today', label: 'Today' }, { value: 'tomorrow', label: 'Tomorrow' }]} />
-        <Segmented value={sport} onChange={setSport} options={[{ value: 'mix', label: 'All sports' }, { value: 'nba', label: 'NBA only' }]} />
+        <select className="input w-auto" value={sport} onChange={(e) => setSport(e.target.value)} aria-label="Sport">
+          <option value="mix">All sports</option>
+          {PROP_LEAGUES.map((k) => <option key={k} value={k}>{LEAGUE_NAME[k]}</option>)}
+        </select>
+        {!files.loading && <span className="num ml-auto text-xs text-muted">{games} eligible {games === 1 ? 'game' : 'games'} · ET</span>}
       </div>
-
-      {pr && (
-        <div className="card mb-4 border-warn/30 bg-warn-soft px-4 py-3 text-[12.5px] text-warn">
-          Honest record: posted parlays are <b className="num">{pr.wins}–{pr.losses}</b> for <b className="num">{units(pr.units)}</b> ({pct(pr.roi)} ROI).
-          Two-leg parlays of the surest legs have made money; longer ones hit less often than the model predicted.
-          Since Dec 2, every leg must be a good bet on its own (0–6% EV) and no parlay below 0% EV is shown. <Link className="underline" to="/record">Full record</Link>
-          {byName.length > 0 && (
-            <div className="mt-2 grid gap-x-4 gap-y-0.5 text-[12px] sm:grid-cols-2">
-              {byName.map(([k, r]) => (
-                <span key={k} className="num">
-                  {k}: {r.wins}–{r.losses}, {pct(r.roi)} ROI{r.pred != null && r.hit != null ? ` · hit ${pct(r.hit, 0)} vs ${pct(r.pred, 0)} predicted` : ''}
-                </span>
-              ))}
-            </div>
-          )}
+      {files.error && <ErrorNote error={files.error} />}
+      {files.loading ? <Card><Loading /></Card> : tickets.length ? (
+        <div className="grid items-start gap-3 grid-cols-[repeat(auto-fit,minmax(min(100%,340px),1fr))]">
+          {tickets.map(({ name, legs }) => <ParlayCard key={name} name={name} legs={legs} slate={slate} />)}
         </div>
-      )}
-
-      <PickGate>
-        {files.loading || (venue === 'kalshi' && kalshi.loading) ? <div className="card"><Loading /></div> : (
-          <>
-            <div className="grid gap-3 lg:grid-cols-3">
-              {sets.map(({ tier, legs }) => <ParlayCard key={tier.name} name={tier.name} blurb={tier.blurb} legs={legs} corr={slate?.corr} logs={slate?.logs} teams={slate?.teams ?? {}} kalshi={venue === 'kalshi'} odds={s.odds} />)}
-              {!sets.some((x) => x.legs.length) && (
-                <Card className="lg:col-span-3"><Empty title={`No qualifying parlays for ${day}.`}>Parlays need enough legs that clear each tier's minimum chance, from different games, with games still more than 10 minutes away.</Empty></Card>
-              )}
+      ) : (!files.error || files.data.length > 0) && (
+        <Card>
+          <Empty title={`No qualifying parlays for ${day}`}>
+            {games === 1 ? 'Only one game has qualifying legs. A same-game parlay needs its own quoted price.' :
+              games === 0 ? 'No eligible prices for games starting more than 10 minutes from now.' :
+                'No single book has a combination that meets the probability and price filters.'}
+            <div className="mt-4 flex flex-wrap justify-center gap-2">
+              <button className="btn" onClick={() => setDay(day === 'today' ? 'tomorrow' : 'today')}>View {day === 'today' ? 'tomorrow' : 'today'}</button>
+              <Link to="/props" className="btn">Explore props</Link>
             </div>
-            {risky.some((x) => x.legs.length) && (
-              <>
-                <div className="mb-2 mt-7 flex flex-wrap items-baseline gap-x-3 gap-y-1">
-                  <h2 className="text-[14px] font-semibold">Bigger payouts</h2>
-                  <span className="text-[12px] text-muted">More legs and better-priced legs. Every leg is still a bet the model likes, but these lose most of the time.</span>
-                </div>
-                <div className="grid gap-3 lg:grid-cols-2 2xl:grid-cols-4">
-                  {risky.map(({ tier, legs }) => <ParlayCard key={tier.name} name={tier.name} blurb={tier.blurb} legs={legs} corr={slate?.corr} logs={slate?.logs} teams={slate?.teams ?? {}} kalshi={venue === 'kalshi'} odds={s.odds} risky />)}
-                </div>
-              </>
-            )}
-          </>
-        )}
-      </PickGate>
-      <p className="mt-3 text-[12px] text-muted">Analysis only. Check the price at a PA-licensed book (or Kalshi) before you bet; same-game parlays are often priced differently.</p>
+          </Empty>
+        </Card>
+      )}
+      <p className="my-4 text-xs text-muted">Combined prices multiply individual odds. They are estimates. The model has no proven advantage on these tickets.</p>
+      {record.error && <ErrorNote error={record.error} />}
+      {pr && <Card>
+        <CardHead title="Posted parlay results" right={<Link className="btn" to="/record">Track record</Link>} />
+        {byName.length > 0 && <div className="overflow-x-auto">
+          <table className="tbl">
+            <thead><tr><th>Posted type</th><th>Record</th><th>Hit rate</th><th>Predicted</th><th>ROI</th></tr></thead>
+            <tbody>
+              {byName.map(([k, r]) => <tr key={k}>
+                <td>{k}</td><td className="num">{r.wins}–{r.losses}</td><td className="num">{pct(r.hit)}</td>
+                <td className="num text-muted">{pct(r.pred)}</td><td className={cx('num', posNeg(r.roi))}>{signedPct(r.roi)}</td>
+              </tr>)}
+            </tbody>
+          </table>
+        </div>}
+        <p className="border-t border-line px-4 py-3 text-xs text-muted">These results cover previously published tickets. Combinations built in your browser have no separate tracked record.</p>
+      </Card>}
     </>
   )
 }
 
-function ParlayCard({ name, blurb, legs, corr, logs, teams, kalshi, odds, risky }: {
-  name: string; blurb: string; legs: Leg[]; corr: unknown; logs?: Record<string, Record<string, number>>; teams: Record<string, { abbr: string; color: string | null }>; kalshi: boolean; odds: ReturnType<typeof useSettings>['odds']; risky?: boolean
-}) {
+function ParlayCard({ name, legs, slate }: { name: string; legs: Leg[]; slate: ReadSlate }) {
+  const { meta } = useBoard()
+  const { odds } = useSettings()
   const slip = useSlip()
-  if (!legs.length) return (
-    <Card><CardHead title={name} /><Empty title="Not enough qualifying legs.">{blurb}</Empty></Card>
-  )
-  const p = jointP(legs, corr)
-  const dec = kalshi ? 1 / legs.reduce((a, l) => a * (l.cost ?? 1), 1) : comboDecimal(legs)
-  const ev = kalshi ? (dec ? p * dec - 1 : null) : comboEV(legs, corr)
-  const price = dec && dec > 1 ? decimalToAmerican(dec) : null
-  const onSlip = !kalshi && legs.every((l) => slip.some((x) => x.id === l.id))
+  const p = jointP(legs, slate.corr)
+  const dec = comboDecimal(legs)
+  const ev = comboEV(legs, slate.corr)
+  const selected = legs.map((l) => toSlip(l, meta?.generated))
+  const onSlip = selected.every((l) => slip.some((x) => sameQuote(x, l)))
+  const full = mergedSlip(slip, selected).length > MAX_LEGS
   return (
     <Card className={cx('card-hover rise-in', onSlip && 'card-active')}>
-      <CardHead title={<span className="display flex items-center gap-2 uppercase tracking-[0.02em]">{name}<span className="num text-[11px] font-normal normal-case text-muted">{legs.length} legs</span>{risky && <span className="num rounded pill-neg px-1.5 py-px text-[9.5px] font-semibold tracking-[0.08em]">HIGH RISK</span>}</span>}
-        right={<span className={cx('num rounded-full px-2 py-0.5 text-[11.5px] font-semibold', ev != null && ev > 0 ? 'pill-pos' : 'pill-neg')}>{ev == null ? '' : `${signedPct(ev)} EV`}</span>} />
-      <p className="px-4 pt-2.5 text-[12px] text-muted">{blurb}</p>
+      <CardHead title={name} sub={bookName(legs[0].book)}
+        right={<span className="num text-xs font-semibold text-pos">{signedPct(ev)} est. EV</span>} />
       <ul className="divide-y divide-line">
-        {legs.map((l) => (
-          <li key={l.id} className="flex items-center gap-2.5 px-4 py-2.5">
-            <TeamBadge team={teams[`${l.league}|${l.teamId}`] ?? { abbr: l.team.slice(0, 3).toUpperCase(), color: null }} size={22} />
-            <div className="min-w-0 flex-1">
-              <b className="block truncate text-[13px] font-semibold">{l.player}</b>
-              <small className="block truncate text-[11.5px] text-muted">{l.side === 'over' ? 'Over' : 'Under'} {l.line} {l.label} · {l.gameDate ? timeET(l.gameDate.toISOString()) : ''}</small>
-            </div>
-            <span className="flex-none max-sm:hidden"><LogSpark values={recent(logs, l)} line={l.line} side={l.side} w={60} h={22} /></span>
-            <span className="text-right">
-              <span className="num block text-[12.5px]">{pct(l.p, 0)}</span>
-              <span className="num block text-[11px] text-muted">{kalshi ? `${Math.round((l.cost ?? 0) * 100)}¢` : fmtOdds(l.price, odds)}</span>
-            </span>
-            {!kalshi && <SlipToggle leg={toSlip(l)} compact />}
-          </li>
-        ))}
+        {legs.map((l, i) => {
+          const history = slate.logs[l.playerId + '|' + l.stat] ?? {}
+          const form = hitRate(Object.entries(history).sort(([a], [b]) => a.localeCompare(b)).slice(-10).map(([, x]) => x), l.line, l.side)
+          return (
+            <li key={l.id} className="flex items-center gap-2.5 px-3 py-3">
+              <TeamBadge team={slate.teams[l.league + '|' + l.teamId] ?? { abbr: l.team.slice(0, 3).toUpperCase() }} size={26} />
+              <div className="min-w-0 flex-1">
+                <Link className="block truncate text-[13px] font-semibold hover:underline" to={playerPath({ ...l, player_id: l.playerId, game_id: l.gameId })}>{l.player}</Link>
+                <small className="block text-[11.5px] text-muted">{l.side === 'over' ? 'Over' : 'Under'} {l.line} {l.label} · {timeET(l.gameDate?.toISOString())}</small>
+                {form && <HitPill rate={form.rate} n={form.n} />}
+              </div>
+              <span className="num text-right text-xs">{pct(l.p, 0)}<span className="block text-muted">{fmtOdds(l.price, odds)}</span></span>
+              <SlipToggle leg={selected[i]} compact />
+            </li>
+          )
+        })}
       </ul>
-      <div className="grid grid-cols-3 border-t border-line text-center">
-        <div className="px-2 py-2.5"><span className="block text-[11px] text-muted">Joint chance</span><b className="num text-pos">{pct(p)}</b>
-          {p > 0 && p < 0.5 && <span className="num block text-[10.5px] text-muted">about 1 in {Math.round(1 / p)}</span>}</div>
-        <div className="border-x border-line px-2 py-2.5"><span className="block text-[11px] text-muted">{kalshi ? 'Payout' : 'Combined price'}</span><b className="num">{kalshi ? (dec ? `${dec.toFixed(2)}x` : '—') : fmtOdds(price, odds)}</b>
-          {dec != null && <span className="num block text-[10.5px] text-muted">$10 pays ${(10 * dec).toFixed(0)}</span>}</div>
-        <div className="px-2 py-2.5"><span className="block text-[11px] text-muted">Venue</span><Book name={kalshi ? 'Kalshi' : legs[0].book} /></div>
+      <div className="grid grid-cols-2 border-y border-line text-center">
+        <div className="border-r border-line py-2.5"><span className="block text-[11px] text-muted">Model chance</span><b className="num">{pct(p)}</b></div>
+        <div className="py-2.5"><span className="block text-[11px] text-muted">Est. combined odds</span><b className="num">{fmtOdds(dec && dec > 1 ? decimalToAmerican(dec) : null, odds)}</b></div>
       </div>
-      {!kalshi && (
-        <div className="flex items-center gap-2 border-t border-line px-4 py-2.5">
-          {(() => { const h = legs.map((l) => hitRate(recent(logs, l), l.line, l.side)).filter((x) => x != null); const n = h.reduce((a, x) => a + x.n, 0)
-            return n ? <HitPill rate={h.reduce((a, x) => a + x.hit, 0) / n} n={Math.round(n / h.length)} label="LEG HIT" /> : null })()}
-          <button type="button" className={cx('btn btn-slip ml-auto', onSlip && 'on')}
-            onClick={() => (onSlip ? legs.forEach((l) => removeLeg(l.id)) : addLegs(legs.map(toSlip)))}>
-            {onSlip ? '✓ Parlay on slip' : '+ Add parlay to slip'}
-          </button>
-        </div>
-      )}
+      <div className="flex justify-end p-3">
+        <button type="button" aria-pressed={onSlip} disabled={full} className={cx('btn btn-slip', onSlip && 'on')}
+          onClick={() => onSlip ? removeQuotes(selected) : addLegs(selected)}>
+          {full ? '12-leg limit' : onSlip ? 'Remove parlay from slip' : '+ Add parlay to slip'}
+        </button>
+      </div>
     </Card>
   )
 }

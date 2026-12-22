@@ -1,5 +1,7 @@
 # Patel Picks
 
+Open **Model Lab** at `#/lab` to compare NBA, NHL and NFL forecasts. Replay a graded database copy with `python -m edge.lab --db /path/to/copy.db`. This writes `app/public/data/lab.json` without fetching odds or changing the database. The scheduled refresh uses `--capture web/slate.json` to save pregame predictions in an Actions cache. Cache expiry can leave gaps. Historical results are exploratory and never substitute for missing forward predictions. See PLAN §12a for the audit.
+
 > **Patel Picks Pro** is a free, all-sports rebuild: one shared framework (ingest → features → simulate →
 > price → compare to market) with a plug-in per league, a professional React dashboard (`app/`), and
 > walk-forward backtests that every market must pass before it can post picks. See [PLAN.md](PLAN.md) for
